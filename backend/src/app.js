@@ -25,7 +25,7 @@ export function createApp() {
   // ROBUST CORS CONFIGURATION
 
   app.use((req, res, next) => {
-    // Dynamically allow the requesting origin (Vercel, localhost, etc.)
+    // Dynamically allow the requesting origin
     const origin = req.headers.origin;
     if (origin) {
       res.setHeader('Access-Control-Allow-Origin', origin);

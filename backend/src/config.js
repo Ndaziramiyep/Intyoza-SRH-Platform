@@ -39,7 +39,7 @@ export const config = Object.freeze({
   // Email (password reset). Without RESEND_API_KEY emails are not sent: the server logs them instead (mock mode).
   resendApiKey: process.env.RESEND_API_KEY || null,
   mailFrom: process.env.MAIL_FROM || 'Intyoza <no-reply@intyoza.rw>',
-  // Web app address used in email links (e.g. https://intyoza.vercel.app/reset-password?token=...)
+  // Web app address used in email links (e.g. https://<web-app>/reset-password?token=...)
   appUrl: (process.env.APP_URL || process.env.CORS_ORIGIN || 'http://localhost:5173').replace(/\/$/, ''),
   version: '0.1.0',
 });
