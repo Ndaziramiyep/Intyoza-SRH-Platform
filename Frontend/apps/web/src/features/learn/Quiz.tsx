@@ -78,7 +78,7 @@ export function Quiz({ questions, onFinish }: Props) {
       </p>
       <h3>{q.question}</h3>
 
-      <div className="flex w-full flex-col gap-2.5" role="group" aria-label="Answers">
+      <div className="flex w-full flex-col gap-2.5" role="group" aria-label={t('common.answers')}>
         {q.options.map((opt, i) => {
           const state = !answered ? 'idle' : i === q.answer ? 'correct' : i === chosen ? 'wrong' : 'dim'
           return (

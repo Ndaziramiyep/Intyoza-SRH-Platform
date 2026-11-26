@@ -2,7 +2,7 @@ import { Icon } from '../components/Icon'
 import { useLanguage } from '../i18n/context'
 import { useTheme } from './context'
 
-export function ThemeToggle({ className = 'icon-btn' }: { className?: string }) {
+export function ThemeToggle({ className = 'icon-btn header-control-toggle' }: { className?: string }) {
   const { theme, toggleTheme } = useTheme()
   const { t } = useLanguage()
   const dark = theme === 'dark'

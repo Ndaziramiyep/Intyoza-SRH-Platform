@@ -37,6 +37,9 @@ model User {
   email         String   @unique
   passwordHash  String?
   googleId      String?  @unique
+  // Private: only ever returned to the user themself, or to professionals when the user asks for a call back.
+  fullName      String?  @map("name") // Optional real name (max 100 chars). DB column kept as "name".
+  phone         String? // Optional, stored as +2507XXXXXXXX
   alias         String?  @unique // Community username
   oauthProvider String?
   oauthId       String?
@@ -48,13 +51,35 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  disabledAt         DateTime? // set = account suspended by an admin: cannot log in or use the API
+  passwordChangedAt  DateTime? // login tokens issued before this time are refused (logs out old sessions)
+  mustChangePassword Boolean   @default(false) // true after an admin sets a temporary password
+
   consents        Consent[]
+  adminActions    AdminAction[]
+  passwordResets  PasswordReset[]
   aiSessions      AIChatSession[]
   posts           Post[]
   comments        Comment[]
   reports         Report[]
   proReferrals    ProReferral[]
-  moderatedSpaces CommunitySpace[] @relation("ModeratedSpaces")
+  moderatedSpaces CommunitySpace[]  @relation("ModeratedSpaces")
+  mythSubmissions MythSubmission[]  @relation("SubmittedMyths")
+  mythAnswers     MythSubmission[]  @relation("AnsweredMyths")
+  articleProgress ArticleProgress[]
+  myths           Myth[]
+
+  // Learning Hub courses
+  enrollments     Enrollment[]
+  lessonProgress  LessonProgress[]
+  quizAttempts    QuizAttempt[]
+  followUps       FollowUp[]
+  certificates    Certificate[]
+  lessonReviews   LessonReview[]   @relation("LessonReviewer")
+  contentVersions ContentVersion[] @relation("ContentEditor")
+
+  communityMemberships CommunityMembership[]
+  mediaAssets          MediaAsset[]
 
   @@index([email])
 }
@@ -67,6 +92,56 @@ enum AgeBand {
   AGE_25_PLUS
 }
 
+// What each age level may see in the app, set by admins. One row per age level.
+// A missing row means that age level sees everything. Guests and users with no age follow UNKNOWN.
+model AgeBandPolicy {
+  ageBand           AgeBand      @id
+  sections          AppSection[] // sections this age level can use
+  hiddenCategoryIds String[]     @db.Uuid // Learning Hub topics (Category ids) hidden from this age level
+  notes             String?      @db.Text // the admin's description of what this level should see
+  updatedById       String?      @db.Uuid
+  updatedAt         DateTime     @updatedAt
+}
+
+// Every change an admin makes (who, what, when). Never stores passwords.
+model AdminAction {
+  id         String   @id @default(uuid()) @db.Uuid
+  adminId    String?  @db.Uuid
+  admin      User?    @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  action     String // e.g. "user.update", "myth.delete"
+  targetType String // e.g. "User", "Myth"
+  targetId   String?
+  changes    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+  @@index([adminId, createdAt])
+}
+
+// "Forgot password" links. Only a sha256 hash of the token is stored, never the token itself.
+model PasswordReset {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String?   @db.Uuid // set when an admin sent the link
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+enum AppSection {
+  AI_CHAT
+  LEARNING
+  MYTHS
+  COMMUNITY
+  HEALTH_CONNECT
+  PROFESSIONALS
+}
+
 enum Gender {
   MALE
   FEMALE
@@ -77,12 +152,15 @@ enum Gender {
 enum Language {
   EN
   RW
+  FR // Learning Hub lessons only (optional third language)
 }
 
 enum Role {
-  USER
+  USER // learner
   MODERATOR
   ADMIN
+  HEALTH_REVIEWER // approves Learning Hub lessons before they are published
+  TRANSLATOR // fills in the Kinyarwanda and French versions of lessons
 }
 
 model Consent {
@@ -134,25 +212,322 @@ enum MessageRole {
 
 // --- LEARNING HUB ---
 model Category {
-  id       String    @id @default(uuid()) @db.Uuid
-  slug     String    @unique
-  nameEn   String
-  nameRw   String
-  articles Article[]
+  id        String    @id @default(uuid()) @db.Uuid
+  slug      String    @unique
+  // Legacy names, still read by the old /learning routes. Names now live in CategoryTranslation;
+  // drop these two once the frontend uses the course endpoints.
+  nameEn    String
+  nameRw    String
+  icon      String?
+  order     Int       @default(0)
+  visible   Boolean   @default(true)
+  ageGroups AgeBand[] @default([]) // age levels that can see this topic; empty = all
+  genders   Gender[]  @default([]) // genders that can see this topic; empty = all
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now()) @updatedAt
+
+  articles     Article[]
+  translations CategoryTranslation[]
+  courses      Course[]
+
+  @@index([visible, order])
+}
+
+model CategoryTranslation {
+  id          String   @id @default(uuid()) @db.Uuid
+  categoryId  String   @db.Uuid
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  language    Language
+  name        String
+  description String?  @db.Text
+
+  @@unique([categoryId, language])
+}
+
+// A short course (4 to 6 lessons) inside one category
+model Course {
+  id               String        @id @default(uuid()) @db.Uuid
+  categoryId       String        @db.Uuid
+  // Restrict: a category can only be deleted once it has no courses
+  category         Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  slug             String        @unique
+  coverUrl         String?
+  coverPublicId    String?
+  youtubeUrl       String? // optional intro video, cleaned to https://www.youtube.com/watch?v=<id>
+  youtubeId        String? // the 11-character YouTube video id
+  ageGroups        AgeBand[]
+  genders          Gender[]      @default([]) // genders that can see it; empty = all
+  order            Int           @default(0)
+  givesCertificate Boolean       @default(false)
+  status           ContentStatus @default(DRAFT)
+  publishedAt      DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  translations CourseTranslation[]
+  lessons      Lesson[]
+  enrollments  Enrollment[]
+  followUps    FollowUp[]
+  certificates Certificate[]
+
+  @@index([categoryId, status, order])
+}
+
+model CourseTranslation {
+  id           String   @id @default(uuid()) @db.Uuid
+  courseId     String   @db.Uuid
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  language     Language
+  title        String
+  description  String?  @db.Text
+  whatYouLearn String[] // 3 to 5 points
+
+  @@unique([courseId, language])
+}
+
+model Lesson {
+  id               String        @id @default(uuid()) @db.Uuid
+  courseId         String        @db.Uuid
+  course           Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  order            Int           @default(0)
+  type             LessonType
+  minutes          Int           @default(3)
+  mediaUrl         String?
+  mediaPublicId    String?
+  mediaSize        Int? // bytes, shown to the learner before loading
+  youtubeUrl       String? // VIDEO lessons: a YouTube link instead of an uploaded file
+  youtubeId        String?
+  status           ContentStatus @default(DRAFT)
+  publishedVersion Int? // ContentVersion learners see; null = never published
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  translations  LessonTranslation[]
+  quizQuestions QuizQuestion[]
+  reviews       LessonReview[]
+  versions      ContentVersion[]
+  progress      LessonProgress[]
+  quizAttempts  QuizAttempt[]
+
+  @@index([courseId, order])
+  @@index([status])
+}
+
+model LessonTranslation {
+  id           String   @id @default(uuid()) @db.Uuid
+  lessonId     String   @db.Uuid
+  lesson       Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  language     Language
+  title        String
+  body         Json? // article screens: [{ text, imageUrl? }]
+  transcript   String?  @db.Text
+  subtitlesUrl String?
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  @@unique([lessonId, language])
+}
+
+// Quiz and Myth-or-fact questions (myth or fact = two options)
+model QuizQuestion {
+  id           String   @id @default(uuid()) @db.Uuid
+  lessonId     String   @db.Uuid
+  lesson       Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  order        Int      @default(0)
+  language     Language
+  question     String   @db.Text
+  options      String[] // 2 to 4
+  correctIndex Int
+  explanation  String?  @db.Text
+  use          QuizUse  @default(BOTH)
+
+  @@index([lessonId, language, order])
+}
+
+model LessonReview {
+  id         String         @id @default(uuid()) @db.Uuid
+  lessonId   String         @db.Uuid
+  lesson     Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  reviewerId String?        @db.Uuid
+  reviewer   User?          @relation("LessonReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  decision   ReviewDecision
+  comment    String?        @db.Text
+  createdAt  DateTime       @default(now())
+
+  @@index([lessonId, createdAt])
+}
+
+// Snapshot of a lesson (with its translations and questions) each time it is published
+model ContentVersion {
+  id         String   @id @default(uuid()) @db.Uuid
+  lessonId   String   @db.Uuid
+  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  version    Int
+  snapshot   Json
+  editedById String?  @db.Uuid
+  editedBy   User?    @relation("ContentEditor", fields: [editedById], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@unique([lessonId, version])
+}
+
+// --- LEARNING HUB: learner records (never linked to AI chat data) ---
+model Enrollment {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId     String    @db.Uuid
+  course       Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lastLessonId String?   @db.Uuid // for "Continue learning"
+  startedAt    DateTime  @default(now())
+  completedAt  DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@index([userId, updatedAt])
+}
+
+model LessonProgress {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId     String    @db.Uuid
+  lesson       Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  doneAt       DateTime?
+  secondsSpent Int       @default(0)
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([userId, lessonId])
+  @@index([lessonId])
+}
+
+model QuizAttempt {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @db.Uuid
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String      @db.Uuid
+  lesson    Lesson      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  kind      AttemptKind
+  score     Int // percent, 0 to 100
+  answers   Json
+  createdAt DateTime    @default(now())
+
+  @@index([lessonId, kind])
+  @@index([userId, lessonId])
+}
+
+// "Have you visited a youth corner or health centre since?", asked once, 7 days after a course
+model FollowUp {
+  id       String          @id @default(uuid()) @db.Uuid
+  userId   String          @db.Uuid
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId String          @db.Uuid
+  course   Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  dueAt    DateTime
+  askedAt  DateTime?
+  answer   FollowUpAnswer?
+
+  @@unique([userId, courseId])
+  @@index([dueAt, askedAt])
+}
+
+model Certificate {
+  id       String   @id @default(uuid()) @db.Uuid
+  userId   String   @db.Uuid
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId String   @db.Uuid
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  code     String   @unique
+  issuedAt DateTime @default(now())
+
+  @@unique([userId, courseId])
+}
+
+enum LessonType {
+  ARTICLE
+  AUDIO
+  VIDEO
+  MYTH_FACT
+  QUIZ
+}
+
+enum ContentStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+}
+
+enum QuizUse {
+  BEFORE
+  AFTER
+  BOTH
+}
+
+enum AttemptKind {
+  BEFORE
+  AFTER
+}
+
+enum ReviewDecision {
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+enum FollowUpAnswer {
+  YES
+  NO
+  SKIP
 }
 
 model Article {
-  id          String        @id @default(uuid()) @db.Uuid
-  categoryId  String        @db.Uuid
-  category    Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  language    Language
-  title       String
-  content     String        @db.Text
-  format      ContentFormat @default(ARTICLE)
-  isLowData   Boolean       @default(false)
-  published   Boolean       @default(true)
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id            String        @id @default(uuid()) @db.Uuid
+  categoryId    String        @db.Uuid
+  category      Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  language      Language
+  title         String
+  content       String        @db.Text
+  format        ContentFormat @default(ARTICLE)
+  mediaUrl      String? // Cloudinary link of the uploaded image or video (set by the server, never by hand)
+  mediaType     MediaType? // Whether mediaUrl is an image or a video
+  mediaPublicId String? // Cloudinary id of the file, used to delete it when replaced or removed
+  youtubeUrl    String? // optional YouTube video shown inside the article
+  youtubeId     String?
+  isLowData     Boolean       @default(false)
+  published     Boolean       @default(true)
+  ageGroups     AgeBand[]     @default([]) // age levels that can see it; empty = all
+  genders       Gender[]      @default([]) // genders that can see it; empty = all
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  learners ArticleProgress[]
+}
+
+// Who is learning which article
+model ArticleProgress {
+  id          String         @id @default(uuid()) @db.Uuid
+  userId      String         @db.Uuid
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  articleId   String         @db.Uuid
+  article     Article        @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  status      LearningStatus @default(IN_PROGRESS)
+  startedAt   DateTime       @default(now())
+  completedAt DateTime?
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([userId, articleId])
+  @@index([articleId])
+}
+
+enum LearningStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
 }
 
 enum ContentFormat {
@@ -164,11 +539,49 @@ enum ContentFormat {
 
 // --- MYTH BUSTER ---
 model Myth {
-  id       String   @id @default(uuid()) @db.Uuid
-  language Language
-  mythText String
-  factText String   @db.Text
-  sources  String[]
+  id        String    @id @default(uuid()) @db.Uuid
+  // userId, createdAt, updatedAt: copied from main (already in the shared database)
+  userId    String?   @db.Uuid
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  language  Language
+  mythText  String
+  factText  String    @db.Text
+  sources   String[]
+  ageGroups AgeBand[] @default([]) // age levels that can see it; empty = all
+  genders   Gender[]  @default([]) // genders that can see it; empty = all
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now()) @updatedAt
+}
+
+// A myth a user sends in for the admin team to check
+model MythSubmission {
+  id            String               @id @default(uuid()) @db.Uuid
+  userId        String               @db.Uuid
+  user          User                 @relation("SubmittedMyths", fields: [userId], references: [id], onDelete: Cascade)
+  mythText      String               @db.Text
+  language      Language             @default(EN)
+  status        MythSubmissionStatus @default(PENDING)
+  verdict       MythVerdict?
+  response      String?              @db.Text
+  respondedById String?              @db.Uuid
+  respondedBy   User?                @relation("AnsweredMyths", fields: [respondedById], references: [id], onDelete: SetNull)
+  respondedAt   DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  @@index([userId])
+  @@index([status, createdAt])
+}
+
+enum MythSubmissionStatus {
+  PENDING
+  ANSWERED
+}
+
+enum MythVerdict {
+  TRUE
+  FALSE
+  PARTLY_TRUE
 }
 
 // --- YOUTH HEALTH CONNECT ---
@@ -194,10 +607,10 @@ enum ServiceCostType {
 }
 
 model Facility {
-  id              String              @id @default(uuid()) @db.Uuid
+  id              String             @id @default(uuid()) @db.Uuid
   name            String
   facilityType    String?
-  ownership       FacilityOwnership   @default(UNKNOWN)
+  ownership       FacilityOwnership  @default(UNKNOWN)
   province        String?
   district        String
   sector          String?
@@ -207,10 +620,10 @@ model Facility {
   longitude       Float
   phone           String?
   openingHours    String?
-  isYouthFriendly AvailabilityStatus  @default(UNKNOWN)
-  isIsange        AvailabilityStatus  @default(UNKNOWN)
-  showInApp       Boolean             @default(true)
-  verifiedAt      DateTime?           
+  isYouthFriendly AvailabilityStatus @default(UNKNOWN)
+  isIsange        AvailabilityStatus @default(UNKNOWN)
+  showInApp       Boolean            @default(true)
+  verifiedAt      DateTime?
 
   services FacilityService[]
 }
@@ -219,22 +632,25 @@ model FacilityService {
   id          String             @id @default(uuid()) @db.Uuid
   facilityId  String             @db.Uuid
   facility    Facility           @relation(fields: [facilityId], references: [id], onDelete: Cascade)
-  serviceName String             
+  serviceName String
   status      AvailabilityStatus @default(UNKNOWN)
   costType    ServiceCostType    @default(UNKNOWN)
 }
 
 // --- COMMUNITY ---
 model CommunitySpace {
-  id          String @id @default(uuid()) @db.Uuid
+  id          String    @id @default(uuid()) @db.Uuid
   name        String
   description String
   imageUrl    String?
-  isModerated Boolean @default(true)
+  isModerated Boolean   @default(true)
+  ageGroups   AgeBand[] @default([]) // age levels that can see this space; empty = all
+  genders     Gender[]  @default([]) // genders that can see this space; empty = all
 
-  moderatorId String? @db.Uuid
-  moderator   User?   @relation("ModeratedSpaces", fields: [moderatorId], references: [id], onDelete: SetNull) 
+  moderatorId String?               @db.Uuid
+  moderator   User?                 @relation("ModeratedSpaces", fields: [moderatorId], references: [id], onDelete: SetNull)
   posts       Post[]
+  members     CommunityMembership[]
 }
 
 model Post {
@@ -247,8 +663,8 @@ model Post {
   isHidden  Boolean        @default(false)
   createdAt DateTime       @default(now())
 
-  comments  Comment[]
-  reports   Report[]
+  comments Comment[]
+  reports  Report[]
 }
 
 model Comment {
@@ -260,21 +676,22 @@ model Comment {
   content   String   @db.Text
   isHidden  Boolean  @default(false)
   createdAt DateTime @default(now())
-  
-  reports   Report[]
+
+  reports Report[]
 }
 
 model Report {
-  id         String   @id @default(uuid()) @db.Uuid
-  reporterId String   @db.Uuid
-  reporter   User     @relation(fields: [reporterId], references: [id])
-  postId     String?  @db.Uuid
-  post       Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
-  commentId  String?  @db.Uuid
-  comment    Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  id         String       @id @default(uuid()) @db.Uuid
+  // Optional so that deleting the reporter keeps the report for moderation
+  reporterId String?      @db.Uuid
+  reporter   User?        @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  postId     String?      @db.Uuid
+  post       Post?        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  commentId  String?      @db.Uuid
+  comment    Comment?     @relation(fields: [commentId], references: [id], onDelete: Cascade)
   reason     String
   status     ReportStatus @default(PENDING)
-  createdAt  DateTime @default(now())
+  createdAt  DateTime     @default(now())
 }
 
 enum ReportStatus {
@@ -285,15 +702,17 @@ enum ReportStatus {
 
 // --- PROFESSIONALS (Phase 2) ---
 model ProReferral {
-  id            String         @id @default(uuid()) @db.Uuid
-  userId        String         @db.Uuid
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  contactMethod String         
-  topic         String?        
-  status        ReferralStatus @default(PENDING)
-  notes         String?        @db.Text 
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id                String         @id @default(uuid()) @db.Uuid
+  userId            String         @db.Uuid
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contactMethod     String
+  topic             String?
+  // True when the user asked for a call back: professionals may then see the user's fullName and phone.
+  callbackRequested Boolean        @default(false) @map("callBack") // DB column "callBack" already existed in the shared DB
+  status            ReferralStatus @default(PENDING)
+  notes             String?        @db.Text
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
 }
 
 enum ReferralStatus {
@@ -301,4 +720,141 @@ enum ReferralStatus {
   CONTACTED
   RESOLVED
   CANCELLED
+}
+
+// A user who joined a community group
+model CommunityMembership {
+  id       String         @id @default(uuid()) @db.Uuid
+  userId   String         @db.Uuid
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  spaceId  String         @db.Uuid
+  space    CommunitySpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  joinedAt DateTime       @default(now())
+
+  @@unique([userId, spaceId])
+  @@index([spaceId])
+}
+
+// --- LEARNING HUB: uploaded files (POST /admin/media) ---
+model MediaAsset {
+  id           String    @id @default(uuid()) @db.Uuid
+  url          String
+  publicId     String
+  kind         MediaKind
+  sizeBytes    Int
+  uploadedById String?   @db.Uuid
+  uploadedBy   User?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+
+  @@index([createdAt])
+}
+
+enum MediaKind {
+  IMAGE
+  AUDIO
+  VIDEO
+}
+
+// --- AI DATA (approved answers and trusted documents the deployed AI service downloads) ---
+// Never linked to a user, a chat or a session (privacy rule).
+
+model AiQuestion {
+  id                String          @id @default(uuid()) @db.Uuid
+  code              String          @unique // e.g. FP012
+  topic             String
+  questionEn        String          @db.Text
+  questionRw        String?         @db.Text
+  answerEn          String          @db.Text
+  answerRw          String?         @db.Text
+  sources           String[]
+  status            AiContentStatus @default(DRAFT)
+  // Last published text, kept while an edit waits for the next Publish (the export uses it)
+  publishedSnapshot Json?
+  updatedById       String?         @db.Uuid
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  phrasings  AiPhrasing[]
+  unanswered AiUnanswered[]
+
+  @@index([status])
+  @@index([topic])
+}
+
+model AiPhrasing {
+  id         String     @id @default(uuid()) @db.Uuid
+  questionId String     @db.Uuid
+  question   AiQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  text       String     @db.Text
+  language   Language
+  split      AiSplit    @default(TRAIN)
+  createdAt  DateTime   @default(now())
+
+  @@index([questionId])
+}
+
+model AiDocument {
+  id           String           @id @default(uuid()) @db.Uuid
+  title        String
+  source       String
+  sourceUrl    String?
+  language     Language
+  fileUrl      String
+  filePublicId String?
+  sizeBytes    Int?
+  status       AiDocumentStatus @default(UPLOADED)
+  uploadedById String?          @db.Uuid
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+}
+
+// Questions the AI could not answer, sent in batches by the AI service. No user, chat, session or time of day.
+model AiUnanswered {
+  id               String         @id @default(uuid()) @db.Uuid
+  key              String         @unique
+  text             String         @db.Text
+  language         Language
+  timesAsked       Int            @default(1)
+  firstAsked       DateTime       @db.Date
+  lastAsked        DateTime       @db.Date
+  status           AiReviewStatus @default(NEW)
+  linkedQuestionId String?        @db.Uuid
+  linkedQuestion   AiQuestion?    @relation(fields: [linkedQuestionId], references: [id], onDelete: SetNull)
+  reviewerNotes    String?        @db.Text
+  reviewedById     String?        @db.Uuid
+
+  @@index([status, timesAsked])
+  @@index([lastAsked])
+}
+
+// One row (id 1): the version of the published AI data
+model AiDataVersion {
+  id            Int       @id @default(1)
+  version       Int       @default(0)
+  publishedAt   DateTime?
+  publishedById String?   @db.Uuid
+}
+
+enum AiContentStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum AiSplit {
+  TRAIN
+  TEST
+}
+
+enum AiDocumentStatus {
+  UPLOADED
+  INDEXED
+  FAILED
+}
+
+enum AiReviewStatus {
+  NEW
+  ADDED_AS_QUESTION
+  ADDED_AS_PHRASING
+  ALREADY_ANSWERED
+  IGNORED
 }

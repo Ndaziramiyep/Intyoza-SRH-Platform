@@ -4,51 +4,45 @@ import { coursePercent, courseState } from '@intyoza/shared/learn/courses/helper
 import type { Category, CourseSummary } from '@intyoza/shared/learn/courses/types'
 import { Icon } from '../../../components/Icon'
 import { pick, useLanguage } from '../../../i18n/context'
+import { courseCover } from './courseCover'
 import { TONE_CLASSES } from './tones'
 import { CourseMeta, ProgressBar } from './ui'
 
 type Props = {
   course: CourseSummary
   category?: Category
-  /** In low-data mode the cover picture is never loaded: the category icon stands in. */
+  /** In low-data mode, use the bundled cover instead of loading an uploaded image. */
   lowData: boolean
   /** On a phone, a compact row (small cover on the left) so a long list stays easy to scan. */
   compactOnPhone?: boolean
   className?: string
+  basePath?: string
 }
 
 /**
  * One course in the Learning Hub: cover, category, title, one line, length and progress.
  * The whole card is one link to the course page.
  */
-export function CourseCard({ course, category, lowData, compactOnPhone = false, className = '' }: Props) {
+export function CourseCard({ course, category, lowData, compactOnPhone = false, className = '', basePath = '/learn' }: Props) {
   const { t, lang } = useLanguage()
   const tone = TONE_CLASSES[category?.tone ?? 'brand']
   const state = courseState(course)
   const progress = course.progress
-  const showCover = Boolean(course.cover) && !lowData
+  const cover = courseCover(course, !lowData)
+  const dashboardAction = basePath.startsWith('/dashboard') ? 'dashboard-primary-action' : ''
   const compact = compactOnPhone ? 'max-sm:flex-row' : ''
   const coverSize = compactOnPhone ? 'max-sm:h-auto max-sm:w-[88px] max-sm:shrink-0' : ''
 
   return (
     <Link
-      to={`/learn/courses/${course.slug}`}
+      to={`${basePath}/courses/${course.slug}`}
       className={`card lift group flex flex-col overflow-hidden p-0 text-fg no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${compact} ${className}`}
     >
-      <div className={`relative grid h-28 place-items-center overflow-hidden ${tone.tile} ${coverSize}`} aria-hidden="true">
-        {showCover ? (
-          <img src={course.cover} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
-        ) : (
-          <>
-            {/* Two soft rings behind the icon, so the tile reads as a cover and not an empty box. */}
-            <span className="absolute -top-8 -right-6 size-32 rounded-full border-[14px] border-current opacity-[0.07]" />
-            <span className="absolute -bottom-10 -left-8 size-28 rounded-full border-[12px] border-current opacity-[0.06]" />
-            {category && <Icon name={category.icon} size={40} className="relative transition-transform group-hover:scale-105" />}
-          </>
-        )}
+      <div className={`relative grid h-36 place-items-center overflow-hidden ${tone.tile} ${coverSize}`} aria-hidden="true">
+        <img src={cover} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
         {state === 'completed' && (
           <span
-            className={`absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[0.78rem] font-bold text-success shadow-sm ${
+            className={`absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[0.78rem] font-bold text-brand shadow-sm ${
               compactOnPhone ? 'max-sm:hidden' : ''
             }`}
           >
@@ -60,7 +54,7 @@ export function CourseCard({ course, category, lowData, compactOnPhone = false, 
       <div className={`flex flex-1 flex-col gap-1.5 p-4 ${compactOnPhone ? 'max-sm:min-w-0 max-sm:gap-1 max-sm:p-3.5' : ''}`}>
         {/* In the compact row the cover is too small for the badge, so "Completed" sits with the text. */}
         {compactOnPhone && state === 'completed' && (
-          <span className="inline-flex items-center gap-1 text-[0.78rem] font-bold text-success sm:hidden">
+          <span className="inline-flex items-center gap-1 text-[0.78rem] font-bold text-brand sm:hidden">
             <Icon name="check" size={13} /> {t('courses.completed')}
           </span>
         )}
@@ -90,6 +84,10 @@ export function CourseCard({ course, category, lowData, compactOnPhone = false, 
             <span aria-hidden="true">{fill(t('hub.progressShort'), { done: progress.lessonsDone, total: progress.lessonsTotal })}</span>
           </div>
         )}
+        <span className={`mt-3 inline-flex w-fit items-center gap-2 rounded-[12px] border border-brand bg-brand px-3.5 py-2 text-[0.86rem] font-semibold text-on-brand transition-opacity group-hover:opacity-90 ${dashboardAction}`}>
+          {state === 'in_progress' ? t('courses.continue') : state === 'completed' ? t('courses.review') : t('hub.seeCourse')}
+          <Icon name="arrowRight" size={15} />
+        </span>
       </div>
     </Link>
   )

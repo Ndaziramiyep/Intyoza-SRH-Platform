@@ -3,6 +3,7 @@ import type { Lang } from '@intyoza/shared/i18n/translations'
 import type { StaffLesson } from '@intyoza/shared/learn/courses/staffTypes'
 import { ALL_LANGS } from '@intyoza/shared/learn/courses/staffHelpers'
 import { Icon } from '../../components/Icon'
+import { formatDate } from '@intyoza/shared/format'
 import { useLanguage } from '../../i18n/context'
 import { staffClient } from '../../lib/learn/courseClient'
 import { LoadError, PageSkeleton } from '../learn/courses/ui'
@@ -10,14 +11,14 @@ import { useLearnQuery } from '../learn/courses/useLearnQuery'
 import { diffLines, lessonLines } from './diff'
 import { ConfirmButton } from './ui'
 
-const dateTime = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 /**
  * Every published version of a lesson: who published it and when, what differs from the lesson now,
  * and Restore (admins), which turns that version into a draft that must be reviewed again.
  */
 export function VersionsDialog({ lesson, canRestore, onClose, onRestored }: { lesson: StaffLesson; canRestore: boolean; onClose: () => void; onRestored: () => void }) {
-  const { t } = useLanguage()
+  // lang (below) is the lesson language being compared; uiLang is the language the page is shown in.
+  const { t, lang: uiLang } = useLanguage()
   const ref = useRef<HTMLDialogElement>(null)
   const query = useLearnQuery(() => staffClient.versions(lesson.id), [lesson.id])
   const [selected, setSelected] = useState<number | null>(null)
@@ -78,7 +79,7 @@ export function VersionsDialog({ lesson, canRestore, onClose, onRestored }: { le
                     <span className="block font-semibold">
                       {t('staff.versions.version')} {v.version}
                     </span>
-                    <span className="block text-[0.8rem] text-muted">{dateTime.format(new Date(v.createdAt))}</span>
+                    <span className="block text-[0.8rem] text-muted">{formatDate(v.createdAt, uiLang, 'dateTime')}</span>
                     <span className="block text-[0.8rem] text-muted">
                       {v.note} · {v.editedBy}
                     </span>

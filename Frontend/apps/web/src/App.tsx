@@ -21,6 +21,7 @@ import { LessonPlayerPage } from './features/learn/courses/LessonPlayerPage'
 import { MythsPage } from './features/myths/MythsPage'
 import { AboutPage } from './pages/AboutPage'
 import { HomePage } from './pages/HomePage'
+import { HowItWorksPage } from './pages/HowItWorksPage'
 import { PrivacyProvider } from './privacy/PrivacyProvider'
 import { ThemeProvider } from './theme/ThemeProvider'
 
@@ -38,6 +39,7 @@ function App() {
               <Routes>
                 <Route element={<Layout />}>
                   <Route index element={<HomePage />} />
+                  <Route path="how-it-works" element={<HowItWorksPage />} />
                   <Route path="ask" element={<AskRoute />} />
                   <Route path="services" element={<ServicesPage />} />
                   <Route path="services/:id" element={<FacilityDetailPage />} />
@@ -83,11 +85,12 @@ function App() {
                   <Route path="myths" element={<MythsPage />} />
                   <Route path="about" element={<AboutPage />} />
                   <Route path="auth/success" element={<AuthSuccessPage />} />
-                  <Route path="dashboard" element={<DashboardPage />} />
                   <Route path="account" element={<Navigate to="/dashboard" replace />} />
                   <Route path="*" element={<HomePage />} />
                 </Route>
                 {/* Full-screen pages, without the site header and footer. */}
+                {/* The dashboard is its own full-screen app with a sidebar. */}
+                <Route path="dashboard/*" element={<DashboardPage />} />
                 <Route path="login" element={<AuthPage mode="login" />} />
                 <Route path="register" element={<AuthPage mode="register" />} />
                 {/* Learning Hub staff (admins, health reviewers, translators): its own download. */}

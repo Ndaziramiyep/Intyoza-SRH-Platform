@@ -1,22 +1,16 @@
+import { PageHero } from '../../components/PageHero'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { COMMUNITIES } from '@intyoza/shared/community/data'
+import { localizeCommunity } from '@intyoza/shared/community/translations'
 import type { Community } from '@intyoza/shared/community/types'
 import { useLiveCommunity } from '@intyoza/shared/community/useLiveCommunity'
 import { Icon } from '../../components/Icon'
-import { Spot } from '../../components/Illustrations'
 import { useLanguage } from '../../i18n/context'
 import { api as client } from '../../lib/api'
 import { communityStore } from '../../lib/community/store'
 import { useAccount } from '../account/context'
 import { CommunityImage } from './CommunityImage'
-import { RulesList } from './RulesCard'
-
-const PROMISES = [
-  { icon: 'eyeOff', title: 'community.promise1Title' },
-  { icon: 'shield', title: 'community.promise2Title' },
-  { icon: 'lock', title: 'community.promise3Title' },
-] as const
 
 const cardClass =
   'community-card lift flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-line bg-surface text-left text-fg no-underline'
@@ -37,11 +31,11 @@ function CardBody({ community, badge }: { community: Community; badge?: ReactNod
 }
 
 function Grid({ children }: { children: ReactNode }) {
-  return <ul className="stagger grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-4">{children}</ul>
+  return <ul className="stagger flex flex-wrap justify-center gap-4 [&>li]:w-[calc((100%-48px)/4)] max-[1100px]:[&>li]:w-[calc((100%-32px)/3)] max-[800px]:[&>li]:w-[calc((100%-16px)/2)] max-[520px]:[&>li]:w-full">{children}</ul>
 }
 
 /** Asked when a guest opens a group: groups are for members only. */
-function JoinPrompt({ community, onClose }: { community: Community; onClose: () => void }) {
+function JoinPrompt({ community, onClose, basePath }: { community: Community; onClose: () => void; basePath: string }) {
   const { t } = useLanguage()
   const ref = useRef<HTMLDialogElement>(null)
 
@@ -77,7 +71,7 @@ function JoinPrompt({ community, onClose }: { community: Community; onClose: () 
         </h2>
         <p className="mx-auto mt-2 mb-6 max-w-[38ch] text-muted">{t('gate.joinText')}</p>
         {/* Back to the groups list: these preview groups have other ids than the ones members open. */}
-        <Link to={`/login?next=${encodeURIComponent('/community')}`} className="btn btn-primary w-full">
+        <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-primary w-full">
           <Icon name="user" size={17} /> {t('account.loginOrRegister')}
         </Link>
       </div>
@@ -86,18 +80,14 @@ function JoinPrompt({ community, onClose }: { community: Community; onClose: () 
 }
 
 /** Guests see the groups (the app's own list: the backend only lists them for members) and are asked to log in to open one. */
-function GuestGroups() {
-  const { t } = useLanguage()
+function GuestGroups({ basePath }: { basePath: string }) {
+  const { lang } = useLanguage()
   const [chosen, setChosen] = useState<Community | null>(null)
 
   return (
     <>
-      <p className="notice mb-5 bg-brand-soft text-fg">
-        <Icon name="lock" size={18} className="text-brand" />
-        <span>{t('gate.browseNote')}</span>
-      </p>
       <Grid>
-        {COMMUNITIES.map((c) => (
+        {COMMUNITIES.map((group) => localizeCommunity(group, lang)).map((c) => (
           <li key={c.id}>
             <button type="button" className={cardClass} onClick={() => setChosen(c)} aria-haspopup="dialog">
               <CardBody community={c} />
@@ -105,13 +95,13 @@ function GuestGroups() {
           </li>
         ))}
       </Grid>
-      {chosen && <JoinPrompt community={chosen} onClose={() => setChosen(null)} />}
+      {chosen && <JoinPrompt community={chosen} onClose={() => setChosen(null)} basePath={basePath} />}
     </>
   )
 }
 
 /** Members see the groups from the backend and open them. */
-function MemberGroups() {
+function MemberGroups({ basePath }: { basePath: string }) {
   const { t, lang } = useLanguage()
   const api = useLiveCommunity(client, communityStore, lang)
 
@@ -138,7 +128,7 @@ function MemberGroups() {
       <Grid>
         {api.communities.map((c) => (
           <li key={c.id}>
-            <Link to={`/community/${c.id}`} className={cardClass}>
+            <Link to={`${basePath}/${c.id}`} className={cardClass}>
               <CardBody
                 community={c}
                 badge={
@@ -157,31 +147,26 @@ function MemberGroups() {
   )
 }
 
-export function CommunityPage() {
+export function CommunityPage({ dashboardMode = false }: { dashboardMode?: boolean }) {
   const { t } = useLanguage()
   const { account } = useAccount()
+  const basePath = dashboardMode ? '/dashboard/community' : '/community'
 
   return (
-    <div className="container">
-      <header className="page-head flex items-center justify-between gap-6">
-        <h1 className="m-0">{t('feature.community.title')}</h1>
-        <Spot name="community" className="size-20 shrink-0 max-sm:size-14" />
-      </header>
-
-      <ul className="mb-5 flex flex-wrap gap-x-5 gap-y-2">
-        {PROMISES.map((p) => (
-          <li key={p.title} className="flex items-center gap-2 font-semibold text-brand">
-            <Icon name={p.icon} size={18} className="shrink-0" />
-            {t(p.title)}
-          </li>
-        ))}
-      </ul>
-
-      {account?.mode === 'account' ? <MemberGroups /> : <GuestGroups />}
-
-      <div className="mt-8">
-        <RulesList />
+    <>
+      <PageHero
+        className="centered-page-hero community-page-hero"
+        title={t('feature.community.title')}
+        lede={t('land.fCommunityText')}
+        spot="community"
+      >
+        <p className="lede m-0 max-w-[58ch] text-center">
+          {t('community.how1')} {t('community.how2')} {t('community.how3')}
+        </p>
+      </PageHero>
+      <div className="container pt-4 pb-[var(--section-y)] max-sm:pt-2">
+        {account?.mode === 'account' ? <MemberGroups basePath={basePath} /> : <GuestGroups basePath={basePath} />}
       </div>
-    </div>
+    </>
   )
 }

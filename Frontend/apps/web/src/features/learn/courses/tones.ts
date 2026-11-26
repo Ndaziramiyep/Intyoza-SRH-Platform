@@ -8,9 +8,9 @@ import type { IconName } from '../../../components/Icon'
 /** Icon tile and accent of each category tone. */
 export const TONE_CLASSES: Record<CategoryTone, { tile: string; text: string; border: string }> = {
   brand: { tile: 'bg-brand-soft text-brand', text: 'text-brand', border: 'border-t-brand' },
-  teal: { tile: 'bg-teal-soft text-teal', text: 'text-teal', border: 'border-t-teal' },
-  coral: { tile: 'bg-coral-soft text-coral', text: 'text-coral', border: 'border-t-coral' },
-  amber: { tile: 'bg-amber-soft text-amber', text: 'text-amber', border: 'border-t-amber' },
+  teal: { tile: 'bg-brand-soft text-brand', text: 'text-brand', border: 'border-t-brand' },
+  coral: { tile: 'bg-brand-soft text-brand', text: 'text-brand', border: 'border-t-brand' },
+  amber: { tile: 'bg-brand-soft text-brand', text: 'text-brand', border: 'border-t-brand' },
 }
 
 /** Icon and label key of each lesson type (labels reuse the Learning Hub `format.*` keys). */

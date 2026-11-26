@@ -1,7 +1,6 @@
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { COMMUNITIES } from '@intyoza/shared/community/data'
 import { Icon } from '../../components/Icon'
-import { quickExit } from '../../lib/privacy/consent'
 import { useLanguage } from '../../i18n/context'
 import { GroupChat } from './GroupChat'
 import { CommunityImage, CommunityImageCredit } from './CommunityImage'
@@ -10,14 +9,15 @@ import { useLiveCommunity } from '@intyoza/shared/community/useLiveCommunity'
 import { api as client } from '../../lib/api'
 import { communityStore } from '../../lib/community/store'
 
-export function CommunityGroupPage() {
+export function CommunityGroupPage({ dashboardMode = false }: { dashboardMode?: boolean }) {
   const { id } = useParams()
   const { t, lang } = useLanguage()
+  const basePath = dashboardMode ? '/dashboard/community' : '/community'
   const api = useLiveCommunity(client, communityStore, lang, id)
   const community = api.communities.find((c) => c.id === id)
 
   const back = (
-    <Link to="/community" className="btn btn-ghost btn-sm back-link">
+    <Link to={basePath} className="btn btn-ghost btn-sm back-link">
       <Icon name="arrowLeft" size={16} /> {t('community.allGroups')}
     </Link>
   )
@@ -42,7 +42,7 @@ export function CommunityGroupPage() {
 
   if (!community) {
     // An older link to one of the app's preview groups: show the real groups instead.
-    if (COMMUNITIES.some((c) => c.id === id)) return <Navigate to="/community" replace />
+    if (COMMUNITIES.some((c) => c.id === id)) return <Navigate to={basePath} replace />
     return (
       <div className="container page-head">
         {back}
@@ -55,15 +55,6 @@ export function CommunityGroupPage() {
 
   return (
     <div className={joined ? 'container pt-3' : 'container'}>
-      {!joined && community.sensitive && (
-        <button
-          type="button"
-          onClick={quickExit}
-          className="fixed bottom-4 left-4 z-60 max-[700px]:bottom-[76px] inline-flex items-center gap-1.5 rounded-full bg-brand px-[18px] py-3 font-extrabold text-on-brand"
-        >
-          <Icon name="close" size={16} /> {t('community.quickExit')}
-        </button>
-      )}
 
       {!joined && (
       <header className="pt-6 pb-5">
@@ -100,20 +91,15 @@ export function CommunityGroupPage() {
         <div className="flex flex-col gap-3.5">
           {joined ? (
             <>
-              <GroupChat key={community.id} community={community} api={api} />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CommunityImageCredit community={community} />
-                <button type="button" className="btn btn-sm btn-ghost ml-auto" onClick={() => api.leave(community.id)}>
-                  {t('community.leave')}
-                </button>
-              </div>
+              <GroupChat key={community.id} community={community} api={api} basePath={basePath} onLeave={() => api.leave(community.id)} />
+              <CommunityImageCredit community={community} />
             </>
           ) : (
             <JoinCommunity community={community} api={api} />
           )}
         </div>
 
-        <aside className="sticky top-[84px] flex flex-col gap-3.5 max-[900px]:static">
+        <aside className="sticky top-[calc(var(--header-h)+16px)] flex flex-col gap-3.5 max-[900px]:static">
           <section className="card">
             <h3>{t('community.needMore')}</h3>
             <div className="flex flex-col gap-2">

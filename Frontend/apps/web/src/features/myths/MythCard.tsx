@@ -12,6 +12,7 @@ import { STAMP } from './stamp'
 type Props = {
   myth: Myth
   onGuess?: (correct: boolean) => void
+  className?: string
 }
 
 // The guess buttons, in the order people expect: True, False, Partly true.
@@ -22,7 +23,7 @@ const GUESSES: { verdict: Verdict; label: 'true' | 'false' | 'partly' }[] = [
 ]
 
 /** A myth to guess: the claim first, then a short answer, with the details one tap away. */
-export function MythCard({ myth: original, onGuess }: Props) {
+export function MythCard({ myth: original, onGuess, className = '' }: Props) {
   const { lang } = useLanguage()
   const { s } = useMythStrings()
   const myth = localizeMyth(original, lang)
@@ -36,8 +37,8 @@ export function MythCard({ myth: original, onGuess }: Props) {
   }
 
   return (
-    <article className="card flex flex-col gap-3.5">
-      <p className="m-0 text-[1.15rem] leading-[1.35] font-extrabold">“{myth.claim}”</p>
+    <article className={`card flex flex-col gap-3.5 rounded-xl ${className}`}>
+      <p className="myth-card-claim m-0 text-[1.15rem] leading-[1.35] font-extrabold">“{myth.claim}”</p>
 
       {!revealed ? (
         <div className="mt-auto flex flex-col gap-2.5">

@@ -11,10 +11,11 @@ import { useLearnQuery } from './useLearnQuery'
 // course starts. Not graded: its answers are compared with the after quiz to measure learning.
 // Skipping is always allowed.
 
-export function BeforeQuizPage() {
+export function BeforeQuizPage({ dashboardMode = false }: { dashboardMode?: boolean }) {
   const { slug = '' } = useParams()
   const { t, lang } = useLanguage()
   const navigate = useNavigate()
+  const basePath = dashboardMode ? '/dashboard/learn' : '/learn'
   const [started, setStarted] = useState(false)
   const query = useLearnQuery(async () => {
     const course = await learnClient.course(slug)
@@ -41,12 +42,12 @@ export function BeforeQuizPage() {
   if (!course) {
     return (
       <div className="container py-10">
-        <NotFound text="courses.notFound" backTo="/learn" backLabel="learn.backToHub" />
+        <NotFound text="courses.notFound" backTo={basePath} backLabel="learn.backToHub" />
       </div>
     )
   }
 
-  const firstLesson = `/learn/courses/${course.slug}/lessons/${course.lessons[0]?.id}`
+  const firstLesson = `${basePath}/courses/${course.slug}/lessons/${course.lessons[0]?.id}`
   const questions = (lesson?.questions ?? []).filter((q) => q.use === 'before' || q.use === 'both')
   // Nothing to ask (or already asked): straight to the lessons.
   if (!course.beforeQuiz || course.beforeQuiz.taken || questions.length === 0) return <Navigate to={firstLesson} replace />

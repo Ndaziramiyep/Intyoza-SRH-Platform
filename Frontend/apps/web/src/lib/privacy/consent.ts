@@ -79,8 +79,3 @@ export function clearAllData() {
   }
   document.cookie = `${ID_COOKIE}=; max-age=0; path=/`
 }
-
-/** Leaves the app instantly and replaces this page in history. */
-export function quickExit() {
-  window.location.replace('https://www.google.com/search?q=weather')
-}

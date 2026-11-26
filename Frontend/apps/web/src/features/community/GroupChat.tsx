@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
-import { quickExit } from '../../lib/privacy/consent'
 import { useLanguage } from '../../i18n/context'
 import type { Community, Post, Reply } from '@intyoza/shared/community/types'
 import type { LiveCommunityApi } from '@intyoza/shared/community/useLiveCommunity'
@@ -15,7 +14,17 @@ type Item = { post: Post; reply?: Reply }
 const byTime = (a: Item, b: Item) => (a.reply ?? a.post).createdAt.localeCompare((b.reply ?? b.post).createdAt)
 
 /** A group someone has joined, as a chat: moderator posts pinned first, then everything oldest to newest. */
-export function GroupChat({ community, api }: { community: Community; api: LiveCommunityApi }) {
+export function GroupChat({
+  community,
+  api,
+  basePath = '/community',
+  onLeave,
+}: {
+  community: Community
+  api: LiveCommunityApi
+  basePath?: string
+  onLeave?: () => void
+}) {
   const { t } = useLanguage()
   const [replyToId, setReplyToId] = useState<string | null>(null)
 
@@ -51,11 +60,11 @@ export function GroupChat({ community, api }: { community: Community; api: LiveC
 
   return (
     <section
-      className="group-chat flex h-[min(720px,calc(100dvh-104px))] flex-col overflow-hidden rounded-[22px] border border-line bg-surface max-[700px]:h-[calc(100dvh-160px)]"
+      className="group-chat flex h-[calc(100dvh-180px)] min-h-[480px] flex-col overflow-hidden rounded-[24px] border border-line bg-surface shadow-[var(--shadow-soft)] max-[700px]:h-[calc(100dvh-160px)]"
       aria-label={community.name}
     >
-      <header className="flex items-center gap-2.5 border-b border-line px-3 py-2.5">
-        <Link to="/community" className="icon-btn" aria-label={t('community.allGroups')} title={t('community.allGroups')}>
+      <header className="flex items-center gap-3 border-b border-line px-4 py-3">
+        <Link to={basePath} className="icon-btn" aria-label={t('community.allGroups')} title={t('community.allGroups')}>
           <Icon name="arrowLeft" size={18} />
         </Link>
         <span className="size-11 shrink-0 overflow-hidden rounded-full">
@@ -70,15 +79,15 @@ export function GroupChat({ community, api }: { community: Community; api: LiveC
             </p>
           )}
         </div>
-        {community.sensitive && (
-          <button type="button" onClick={quickExit} className="btn btn-sm btn-primary shrink-0" aria-label={t('community.quickExit')} title={t('community.quickExit')}>
-            <Icon name="close" size={16} />
-            <span className="max-sm:hidden">{t('community.quickExit')}</span>
+        {onLeave && (
+          <button type="button" className="chat-leave inline-flex shrink-0 items-center gap-1.5" onClick={onLeave}>
+            <Icon name="logout" size={15} />
+            {t('community.leave')}
           </button>
         )}
       </header>
 
-      <div ref={ref} onScroll={onScroll} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-bg p-3.5">
+      <div ref={ref} onScroll={onScroll} className="group-chat-feed flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5 max-sm:px-3">
         {(community.preModerated || community.sensitive) && (
           <p className="m-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 self-center rounded-full bg-surface-2 px-3 py-1 text-center text-[0.78rem] text-muted">
             {community.preModerated && (

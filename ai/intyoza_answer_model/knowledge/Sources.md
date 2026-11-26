@@ -27,6 +27,19 @@
 - DHS25=Rwanda DHS 2025 key indicators
 - WHO=WHO fact sheets
 - FPH=Family Planning Handbook
+- EDN=University of Edinburgh HOPE, Menstruation and nutrition (https://reproductive-health.ed.ac.uk/hope/menstruation-and-nutrition)
+- HST=Nsengimana et al., Expanding HIV self-test kits via community pharmacies in Rwanda, Integrated Pharmacy Research and Practice 2024 (https://www.dovepress.com/expanding-hiv-self-test-kits-via-community-pharmacies-in-rwanda-has-im-peer-reviewed-fulltext-article-IPRP)
+- KH=Nemours KidsHealth, Rejection and how to handle it (https://kidshealth.org/CookChildrens/en/teens/rejection.html)
+- UHR=UNICEF, Q&A Healthy relationships, July 2021, reviewed with UNFPA and UNAIDS (https://childrenandaids.org/sites/default/files/2024-07/1-Q-and-A-Healthy-Relationships.pdf)
+- GON=WHO fact sheet, Gonorrhoea, updated 22 Oct 2025 (https://www.who.int/news-room/fact-sheets/detail/gonorrhoea-(neisseria-gonorrhoeae-infection))
+- OC=WHO fact sheet, Oral contraceptives (https://www.who.int/news-room/fact-sheets/detail/oral-contraceptives)
+- RBC25=RBC, Annual programmatic report for HIV, STIs and viral hepatitis 2024-2025, PrEP pp. 36-47 (https://rbc.gov.rw/fileadmin/user_upload/report_2026/ANNUAL%20PROGRAMMATIC%20REPORT%20FOR%20HIV%20-STIs-VIRAL%20HEPATITIS%20%202024-2025.pdf)
+- NT26=New Times, Two-month HIV prevention injection set for nationwide rollout, 31 Mar 2026 (https://www.newtimes.co.rw/article/34507/news/health/two-month-hiv-prevention-injection-set-for-nationwide-rollout)
+- KHP=Nemours KidsHealth, How to handle peer pressure (https://kidshealth.org/CookChildrens/en/kids/peer-pressure.html)
+- UBU=UNICEF, Bullying: what is it and how to stop it, 30 Jul 2024 (https://www.unicef.org/turkiye/en/stories/bullying-what-it-and-how-stop-it)
+- UVW=UNICEF, Violence: what you can do about it, 8 Oct 2018 (https://www.unicef.org/armenia/en/stories/violence%E2%80%8A%E2%80%8Awhat-you-can-do-about-it)
+- FDA=US FDA, Medicine and pregnancy (https://fda.gov/consumers/womens-health-topics/medicine-and-pregnancy)
+- WDR18=UNODC, World Drug Report 2018, booklet 4: drugs and age (https://www.UNODC.org/wdr2018/prelaunch/WDR18_Booklet_4_YOUTH.pdf)
 
 ## Web sources used for the October 2026 update
 - New Times, What Rwanda's new health law means for access to sexual, reproductive services (Nov 2025)

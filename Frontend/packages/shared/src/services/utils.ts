@@ -1,3 +1,4 @@
+import { weekdayName } from '../format'
 import { fill, type Lang, type TKey } from '../i18n/translations'
 import type { ChatMessage, ServiceNeed, TopicId } from '../chat/types'
 import type { Cost, Facility, FacilityType, Hours, ServiceId } from './types'
@@ -84,10 +85,8 @@ export function openStatus(f: Facility, t: Translate, now = new Date()) {
   return block ? fill(t('services.openUntil'), { time: block.close }) : t('ask.openNow')
 }
 
-/** Short weekday name in the chosen language (0 = Sunday). 7 January 2024 was a Sunday. */
-function dayName(day: number, lang: Lang) {
-  return new Intl.DateTimeFormat(lang, { weekday: 'short' }).format(new Date(2024, 0, 7 + day))
-}
+/** Weekday name in the chosen language (0 = Sunday). */
+const dayName = weekdayName
 
 function formatDays(days: number[], lang: Lang) {
   const sorted = [...days].sort()

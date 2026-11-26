@@ -30,8 +30,12 @@ export function AccountButton() {
 
   if (account?.mode !== 'account') {
     return (
-      <Link to="/login" className="btn btn-sm btn-primary max-sm:px-2.5" aria-label={t('account.loginOrRegister')}>
-        <Icon name="user" size={16} /> <span className="max-[820px]:hidden">{t('account.loginOrRegister')}</span>
+      <Link
+        to="/login"
+        className="btn btn-sm border-transparent bg-transparent px-3 text-fg hover:text-brand max-sm:px-2.5"
+        aria-label={t('account.loginOrRegister')}
+      >
+        <Icon name="user" size={16} className="min-[641px]:hidden" /> <span className="max-[640px]:hidden">{t('nav.login')}</span>
       </Link>
     )
   }
@@ -74,7 +78,7 @@ export function AccountButton() {
             </Link>
             <button
               type="button"
-              className={`${menuItem} text-[#c0392b] hover:bg-[color-mix(in_srgb,#c0392b_10%,var(--base))] hover:text-[#c0392b]`}
+              className={`${menuItem} text-brand hover:bg-brand-soft hover:text-brand`}
               onClick={() => {
                 setOpen(false)
                 logout()

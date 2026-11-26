@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAccount } from '../features/account/context'
 import { useLanguage } from '../i18n/context'
-import { useGlidePill } from '../lib/useGlidePill'
+import { ThemeToggle } from '../theme/ThemeToggle'
 import type { TKey } from '@intyoza/shared/i18n/translations'
+import { Brand } from './Brand'
 import { Icon, type IconName } from './Icon'
 import { Spot, type SpotName } from './Illustrations'
+import { LanguageSwitch } from './LanguageSwitch'
 
+/** The parts of the app, shown under "Features" and in the phone drawer. */
 const FEATURES: { to: string; spot: SpotName; icon: IconName; title: TKey; text: TKey; tab: TKey }[] = [
+  { to: '/ask', spot: 'ask', icon: 'chat', title: 'feature.ask.title', text: 'home.ctaAsk', tab: 'nav.ask' },
   { to: '/services', spot: 'services', icon: 'pin', title: 'feature.services.title', text: 'home.ctaServices', tab: 'nav.services' },
   { to: '/community', spot: 'community', icon: 'users', title: 'feature.community.title', text: 'home.ctaCommunity', tab: 'nav.community' },
   { to: '/learn', spot: 'learn', icon: 'book', title: 'feature.learn.title', text: 'home.ctaLearn', tab: 'nav.learn' },
@@ -19,25 +24,26 @@ const CLOSE_DELAY_MS = 180
 
 const currentFeature = (pathname: string) => FEATURES.find((f) => pathname === f.to || pathname.startsWith(`${f.to}/`))?.to ?? null
 
-/** The picture menu under Explore. A soft pill glides between the items. */
-function ExploreMenu({ current, onChoose }: { current: string | null; onChoose: () => void }) {
+const linkClass = (active: boolean, highlighted: boolean) =>
+  `nav-link relative z-1 inline-flex items-center gap-1 rounded-sm px-3 py-2 text-[0.92rem] font-medium whitespace-nowrap no-underline ${
+    highlighted ? 'text-brand' : active ? 'text-brand' : 'text-fg'
+  }`
+
+/** The picture menu under Features. */
+function FeaturesMenu({ current, onChoose }: { current: string | null; onChoose: () => void }) {
   const { t } = useLanguage()
-  const [hovered, setHovered] = useState<string | null>(null)
-  const target = hovered ?? current
-  const { setArea, pill, register } = useGlidePill(target)
 
   return (
-    <ul ref={setArea} onMouseLeave={() => setHovered(null)} className="explore-panel relative grid w-[520px] grid-cols-2 gap-1 rounded-[22px] border border-line bg-surface p-2">
-      {pill && <li aria-hidden="true" className="nav-pill absolute rounded-[14px] bg-brand-soft" style={{ ...pill, opacity: target ? 1 : 0 }} />}
+    <ul
+      className="explore-panel relative grid w-[540px] grid-cols-2 gap-1 rounded-[24px] border border-line bg-surface p-2 shadow-[var(--shadow-soft)]"
+    >
       {FEATURES.map((f) => (
-        <li key={f.to} ref={register(f.to)} className="relative z-1">
+        <li key={f.to}>
           <Link
             to={f.to}
             onClick={onChoose}
-            onMouseEnter={() => setHovered(f.to)}
-            onFocus={() => setHovered(f.to)}
             aria-current={current === f.to ? 'page' : undefined}
-            className="explore-item flex items-center gap-3 rounded-[14px] p-3 text-fg no-underline"
+            className="explore-item flex items-center gap-3 rounded-[16px] p-3 text-fg no-underline transition-colors"
           >
             <Spot name={f.spot} className="size-12 shrink-0" />
             <span className="min-w-0">
@@ -51,27 +57,47 @@ function ExploreMenu({ current, onChoose }: { current: string | null; onChoose: 
   )
 }
 
-/** Main links on wider screens: Home and Explore. Phones use BottomTabs instead. */
+/** Centre links on wide screens. Below 1280px the drawer (MobileMenu) takes over. */
 export function MainNav() {
   const { t } = useLanguage()
-  const { account } = useAccount()
-  const loggedIn = account?.mode === 'account'
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
-  const [hovered, setHovered] = useState<string | null>(null)
   const openedByHover = useRef(false)
   const closeTimer = useRef<number | undefined>(undefined)
   const buttonRef = useRef<HTMLButtonElement | null>(null)
+  const navRef = useRef<HTMLElement | null>(null)
 
   const feature = currentFeature(pathname)
-  const current = pathname === '/' ? 'home' : pathname.startsWith('/dashboard') ? 'dashboard' : feature ? 'explore' : null
-  const target = hovered ?? (open ? 'explore' : current)
-  const { areaRef, setArea, pill, register } = useGlidePill(target)
-
+  const current =
+    pathname === '/how-it-works'
+      ? 'how'
+      : pathname === '/'
+        ? 'home'
+        : pathname.startsWith('/dashboard')
+          ? 'dashboard'
+          : pathname.startsWith('/about')
+            ? 'about'
+            : feature === '/learn'
+              ? 'learn'
+              : feature
+                ? 'features'
+                : null
   const close = () => {
     window.clearTimeout(closeTimer.current)
     setOpen(false)
   }
+
+  useEffect(() => {
+    const mobile = window.matchMedia('(max-width: 1280px)')
+    const onBreakpointChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) return
+      window.clearTimeout(closeTimer.current)
+      openedByHover.current = false
+      setOpen(false)
+    }
+    mobile.addEventListener('change', onBreakpointChange)
+    return () => mobile.removeEventListener('change', onBreakpointChange)
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -81,7 +107,7 @@ export function MainNav() {
       buttonRef.current?.focus()
     }
     const onPointer = (e: PointerEvent) => {
-      if (!areaRef.current?.contains(e.target as Node)) setOpen(false)
+      if (!navRef.current?.contains(e.target as Node)) setOpen(false)
     }
     window.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', onPointer)
@@ -89,40 +115,18 @@ export function MainNav() {
       window.removeEventListener('keydown', onKey)
       document.removeEventListener('pointerdown', onPointer)
     }
-  }, [open, areaRef])
+  }, [open])
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), [])
 
   return (
-    <nav ref={setArea} aria-label="Main" onMouseLeave={() => setHovered(null)} className="relative flex gap-1 max-[700px]:hidden">
-      {pill && <span aria-hidden="true" className="nav-pill absolute rounded-full bg-brand" style={{ ...pill, opacity: target ? 1 : 0 }} />}
+    <nav ref={navRef} aria-label={t('common.mainNav')} className="relative mx-auto flex items-center gap-0.5 max-[1280px]:hidden">
 
-      <NavLink
-        to="/"
-        end
-        ref={register('home')}
-        onMouseEnter={() => setHovered('home')}
-        onFocus={() => setHovered('home')}
-        onBlur={() => setHovered(null)}
-        className={`nav-link relative z-1 rounded-full px-3 py-[7px] text-[0.92rem] font-medium whitespace-nowrap no-underline ${target === 'home' ? 'text-on-brand' : current === 'home' ? 'text-brand' : 'text-fg'}`}
-      >
+      <NavLink to="/" end className={linkClass(current === 'home', false)}>
         {t('nav.home')}
       </NavLink>
 
-      {/* Logged in: the dashboard is one click away from every page. */}
-      {loggedIn && (
-        <NavLink
-          to="/dashboard"
-          ref={register('dashboard')}
-          onMouseEnter={() => setHovered('dashboard')}
-          onFocus={() => setHovered('dashboard')}
-          onBlur={() => setHovered(null)}
-          className={`nav-link relative z-1 rounded-full px-3 py-[7px] text-[0.92rem] font-medium whitespace-nowrap no-underline ${target === 'dashboard' ? 'text-on-brand' : current === 'dashboard' ? 'text-brand' : 'text-fg'}`}
-        >
-          {t('nav.dashboard')}
-        </NavLink>
-      )}
-
+      {/* The logo leads home, while the dashboard stays in the account menu to keep the bar short. */}
       <div
         onMouseEnter={() => {
           window.clearTimeout(closeTimer.current)
@@ -138,71 +142,184 @@ export function MainNav() {
       >
         <button
           type="button"
-          ref={(el) => {
-            buttonRef.current = el
-            register('explore')(el)
-          }}
+          ref={buttonRef}
           aria-expanded={open}
-          aria-controls="explore-menu"
-          onMouseEnter={() => setHovered('explore')}
-          onFocus={() => setHovered('explore')}
-          onBlur={() => setHovered(null)}
+          aria-controls="features-menu"
           onClick={() => {
             // A click after the pointer already opened it keeps it open; the next one closes it.
             if (open && !openedByHover.current) setOpen(false)
             else setOpen(true)
             openedByHover.current = false
           }}
-          className={`nav-link relative z-1 inline-flex items-center gap-1 rounded-full py-[7px] pr-2 pl-3 text-[0.92rem] font-medium whitespace-nowrap ${target === 'explore' ? 'text-on-brand' : current === 'explore' ? 'text-brand' : 'text-fg'}`}
+          className={`${linkClass(current === 'features', open)} pr-2.5`}
         >
-          {t('explore.title')}
+          {t('nav.features')}
           <Icon name="chevronRight" size={14} className={`explore-chevron ${open ? '-rotate-90' : 'rotate-90'}`} />
         </button>
 
         {open && (
-          <div id="explore-menu" className="absolute top-full left-0 z-60 pt-2">
-            <ExploreMenu current={feature} onChoose={close} />
+          <div id="features-menu" className="absolute top-full left-1/2 z-60 -translate-x-1/2 pt-3">
+            <FeaturesMenu current={feature} onChoose={close} />
           </div>
         )}
       </div>
+
+      <NavLink to="/how-it-works" className={linkClass(current === 'how', false)}>
+        {t('nav.how')}
+      </NavLink>
+
+      <NavLink to="/learn" className={linkClass(current === 'learn', false)}>
+        {t('footer.learn')}
+      </NavLink>
+
+      <NavLink to="/about" className={linkClass(current === 'about', false)}>
+        {t('footer.about')}
+      </NavLink>
     </nav>
   )
 }
 
-/** Bottom bar on phones, within thumb's reach, with every part of the app always one tap away. */
-export function BottomTabs() {
+/** Below 1280px: a menu button that opens a full-screen drawer with every link and setting. */
+export function MobileMenu() {
   const { t } = useLanguage()
   const { account } = useAccount()
   const loggedIn = account?.mode === 'account'
-  const { pathname } = useLocation()
-  const current = pathname === '/' ? 'home' : pathname.startsWith('/dashboard') ? 'dashboard' : currentFeature(pathname)
-  const { setArea, pill, register } = useGlidePill(current)
-  const tabs: { to: string; key: string; icon: IconName; label: TKey }[] = [
-    loggedIn ? { to: '/dashboard', key: 'dashboard', icon: 'user', label: 'nav.dashboard' } : { to: '/', key: 'home', icon: 'home', label: 'nav.home' },
-    ...FEATURES.map((f) => ({ to: f.to, key: f.to, icon: f.icon, label: f.tab })),
-  ]
+  const location = useLocation()
+  const [open, setOpen] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  // The drawer is a mobile-only surface. Close it at the same breakpoint that reveals MainNav.
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1281px)')
+    const onBreakpointChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setOpen(false)
+    }
+    desktop.addEventListener('change', onBreakpointChange)
+    return () => desktop.removeEventListener('change', onBreakpointChange)
+  }, [])
+
+  // Closing on navigation: the route (or hash) changed while the drawer was open.
+  const [seen, setSeen] = useState(location.key)
+  if (seen !== location.key) {
+    setSeen(location.key)
+    setOpen(false)
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    panelRef.current?.querySelector<HTMLElement>('a, button')?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+      // Keep keyboard focus inside the open drawer.
+      if (e.key === 'Tab' && panelRef.current) {
+        const items = panelRef.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)')
+        const first = items[0]
+        const last = items[items.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last?.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first?.focus()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    const button = buttonRef.current
+    return () => {
+      document.body.style.overflow = previous
+      window.removeEventListener('keydown', onKey)
+      if (window.matchMedia('(max-width: 1280px)').matches) button?.focus()
+    }
+  }, [open])
+
+  const item = 'flex min-h-12 items-center gap-3 rounded-2xl px-3 text-[1.05rem] font-semibold text-fg no-underline hover:bg-brand-soft hover:text-brand'
 
   return (
-    <nav
-      ref={setArea}
-      aria-label="Main"
-      className="bottom-tabs fixed inset-x-0 bottom-0 z-50 flex border-t border-line bg-bg px-1 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] min-[701px]:hidden"
-    >
-      {pill && <span aria-hidden="true" className="nav-pill absolute rounded-2xl bg-brand-soft" style={{ ...pill, opacity: current ? 1 : 0 }} />}
-      {tabs.map((tab) => (
-        <NavLink
-          key={tab.key}
-          to={tab.to}
-          end={tab.to === '/'}
-          ref={register(tab.key)}
-          className={({ isActive }) =>
-            `relative z-1 flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-center text-[0.7rem] leading-[1.15] no-underline ${isActive ? 'font-semibold text-brand' : 'font-medium text-muted'}`
-          }
-        >
-          <Icon name={tab.icon} size={20} className="shrink-0" />
-          {t(tab.label)}
-        </NavLink>
-      ))}
-    </nav>
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="icon-btn min-[1281px]:hidden"
+        aria-label={t('nav.openMenu')}
+        aria-expanded={open}
+        aria-controls="mobile-menu"
+        onClick={() => setOpen(true)}
+      >
+        <Icon name="menu" size={20} />
+      </button>
+
+      {open &&
+        createPortal(
+          <div
+            id="mobile-menu"
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('nav.menu')}
+            // A selected navigation link always closes the drawer.
+            onClick={(e) => {
+              if ((e.target as Element).closest('a')) setOpen(false)
+            }}
+            className="drawer-enter fixed inset-0 z-[90] flex flex-col overflow-y-auto bg-bg"
+          >
+            <div className="container flex h-[var(--header-h)] shrink-0 items-center justify-between gap-3">
+              <Brand />
+              <button type="button" className="icon-btn" aria-label={t('nav.closeMenu')} onClick={() => setOpen(false)}>
+                <Icon name="close" size={20} />
+              </button>
+            </div>
+
+            <nav aria-label={t('common.mainNav')} className="container stagger grid flex-1 content-start gap-1 py-4">
+              <NavLink to="/" end className={item}>
+                <span className="icon-tile size-10 rounded-xl">
+                  <Icon name="home" size={19} />
+                </span>
+                {t('nav.home')}
+              </NavLink>
+              <Link to="/#features" className={item}>
+                <span className="icon-tile size-10 rounded-xl">
+                  <Icon name="spark" size={19} />
+                </span>
+                {t('nav.features')}
+              </Link>
+              <NavLink to="/how-it-works" className={item}>
+                <span className="icon-tile size-10 rounded-xl">
+                  <Icon name="check" size={19} />
+                </span>
+                {t('nav.how')}
+              </NavLink>
+              <NavLink to="/learn" className={item}>
+                <span className="icon-tile size-10 rounded-xl">
+                  <Icon name="book" size={19} />
+                </span>
+                {t('footer.learn')}
+              </NavLink>
+              <NavLink to="/about" className={item}>
+                <span className="icon-tile size-10 rounded-xl">
+                  <Icon name="info" size={19} />
+                </span>
+                {t('footer.about')}
+              </NavLink>
+            </nav>
+
+            <div className="container grid shrink-0 gap-3 border-t border-line py-5 pb-[max(20px,env(safe-area-inset-bottom))]">
+              <div className="flex items-center justify-between gap-3">
+                <LanguageSwitch />
+                <ThemeToggle />
+              </div>
+              {!loggedIn && (
+                <Link to="/login" className="btn btn-ghost w-full">
+                  {t('nav.login')}
+                </Link>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   )
 }

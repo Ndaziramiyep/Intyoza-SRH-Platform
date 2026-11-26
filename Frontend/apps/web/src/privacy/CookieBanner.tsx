@@ -10,7 +10,7 @@ export function CookieBanner() {
   return (
     <section
       aria-labelledby="cookie-title"
-      className="fixed bottom-4 left-4 z-80 max-[700px]:bottom-[76px] w-[min(calc(100%-32px),420px)] rounded-[22px] border border-line bg-surface px-[18px] pt-[18px] pb-3.5"
+      className="fixed bottom-4 left-4 z-80 max-[700px]:bottom-4 w-[min(calc(100%-32px),420px)] rounded-[22px] border border-line bg-surface px-[18px] pt-[18px] pb-3.5"
     >
       <div className="flex gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">

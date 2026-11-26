@@ -2,24 +2,18 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { Link, useLocation } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { Spot } from '../../components/Illustrations'
+import { formatDate } from '@intyoza/shared/format'
 import { useLanguage } from '../../i18n/context'
-import { type Lang, type TKey } from '@intyoza/shared/i18n/translations'
-import { currentTopicOf } from '@intyoza/shared/chat/guide'
-import { TOPIC_STARTERS } from '@intyoza/shared/chat/knowledge'
-import type { TopicId } from '@intyoza/shared/chat/types'
+import { type Lang } from '@intyoza/shared/i18n/translations'
 import { api } from '../../lib/api'
-import { quickExit } from '../../lib/privacy/consent'
 import { ChatSidebar } from './ChatSidebar'
 import { useChatWidget } from './chatWidgetContext'
 import { MessageBubble } from './MessageBubble'
 import { ServicesPanel, type Coords } from './ServicesPanel'
-import { answerBubble, chipSoft, msgRow } from './styles'
-import { AboutYouForm } from './AboutYouForm'
-import { TailorPanel } from './TailorPanel'
+import { answerBubble, msgRow } from './styles'
 import { useChat } from './useChat'
 import { useStickToBottom } from './useStickToBottom'
 
-const TOPICS = Object.keys(TOPIC_STARTERS) as TopicId[]
 const SPEECH_LANG: Record<Lang, string> = { en: 'en-US', rw: 'rw-RW', fr: 'fr-FR' }
 // Five lines of text; after that the box scrolls.
 const MAX_INPUT_HEIGHT = 120
@@ -50,9 +44,9 @@ const MAX_RECORDING_MS = 30_000
 
 function formatStarted(iso: string, lang: Lang, todayLabel: string) {
   const date = new Date(iso)
-  const time = date.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
+  const time = formatDate(date, lang, 'time')
   const today = new Date().toDateString() === date.toDateString()
-  return today ? `${todayLabel}, ${time}` : `${date.toLocaleDateString(lang, { day: 'numeric', month: 'short' })}, ${time}`
+  return today ? `${todayLabel}, ${time}` : `${formatDate(date, lang, 'day')}, ${time}`
 }
 
 /** Ask Intyoza: a chatbot that opens over any page from the button in the corner. */
@@ -64,7 +58,6 @@ export function ChatWidget() {
   const { pathname } = useLocation()
   const [view, setView] = useState<'chat' | 'history' | 'panel'>('chat')
   const [draft, setDraft] = useState('')
-  const [topicsOpen, setTopicsOpen] = useState(false)
   const [listening, setListening] = useState(false)
   const [coords, setCoords] = useState<Coords | null>(null)
   const [locating, setLocating] = useState(false)
@@ -78,18 +71,11 @@ export function ChatWidget() {
   const { ref: scrollRef, onScroll, stick } = useStickToBottom<HTMLDivElement>(
     `${messages.length}-${pending}-${open}-${view}`,
     chat.active?.id,
-    // The about-you form opens at its title; a new answer at its first line; urgent help at the card with the numbers to call.
-    messages.length === 0 && !chat.profile.aboutAnswered
-      ? '[aria-labelledby="about-title"]'
-      : pending || latest?.role !== 'assistant'
-        ? null
-        : latest.escalation?.level === 'urgent'
-          ? '[role=alert]'
-          : '[data-answer]',
+    // A new answer opens at its first line; urgent help at the card with the numbers to call.
+    pending || latest?.role !== 'assistant' ? null : latest.escalation?.level === 'urgent' ? '[role=alert]' : '[data-answer]',
   )
 
   const urgent = [...messages].reverse().find((m) => m.escalation?.level === 'urgent')?.escalation
-  const topic = currentTopicOf(messages)
 
   const ask = (text: string, options?: { suggestion?: boolean }) => {
     stick()
@@ -232,7 +218,7 @@ export function ChatWidget() {
     )
   }
 
-  const panelTitle = urgent ? t('feature.services.title') : t('ask.tailorTitle')
+  const panelTitle = t('feature.services.title')
 
   return (
     <>
@@ -240,7 +226,7 @@ export function ChatWidget() {
         <section
           role="dialog"
           aria-label={t('nav.ask')}
-          className="chat-panel fixed right-6 bottom-24 z-70 flex h-[min(640px,calc(100dvh-112px))] w-[400px] flex-col overflow-hidden rounded-[22px] border border-brand bg-surface max-[700px]:inset-0 max-[700px]:h-dvh max-[700px]:w-full max-[700px]:rounded-none max-[700px]:border-0"
+          className="chat-panel fixed right-6 bottom-24 z-70 flex h-[min(720px,calc(100dvh-120px))] w-[min(480px,calc(100vw-48px))] flex-col overflow-hidden rounded-[22px] border border-brand bg-surface max-[700px]:inset-0 max-[700px]:h-dvh max-[700px]:w-full max-[700px]:rounded-none max-[700px]:border-0"
         >
           <header className="flex items-center gap-2 border-b border-line bg-brand px-3 py-2.5 text-on-brand">
             {view === 'chat' ? (
@@ -255,9 +241,12 @@ export function ChatWidget() {
                 <button type="button" className="chat-head-btn" aria-label={t('ask.history')} title={t('ask.history')} onClick={() => setView('history')}>
                   <Icon name="menu" size={18} />
                 </button>
-                <button type="button" className="chat-head-btn" aria-label={panelTitle} title={panelTitle} onClick={() => setView('panel')}>
-                  <Icon name={urgent ? 'pin' : 'user'} size={18} />
-                </button>
+                {/* Only when help is urgent: the panel lists nearby services. The person's details come from their profile. */}
+                {urgent && (
+                  <button type="button" className="chat-head-btn" aria-label={panelTitle} title={panelTitle} onClick={() => setView('panel')}>
+                    <Icon name="pin" size={18} />
+                  </button>
+                )}
               </>
             ) : (
               <>
@@ -267,10 +256,6 @@ export function ChatWidget() {
                 <h2 className="m-0 min-w-0 flex-1 truncate font-display text-base text-inherit">{view === 'history' ? t('ask.history') : panelTitle}</h2>
               </>
             )}
-            {/* The chatbot covers the site's own Quick exit on a phone. */}
-            <button type="button" className="chat-head-btn min-[701px]:hidden" aria-label={t('privacy.quickExit')} title={t('privacy.quickExit')} onClick={quickExit}>
-              <Icon name="eyeOff" size={18} />
-            </button>
             <button type="button" className="chat-head-btn" aria-label={t('common.close')} title={t('common.close')} onClick={closeChat}>
               <Icon name="close" size={18} />
             </button>
@@ -296,11 +281,7 @@ export function ChatWidget() {
 
           {view === 'panel' && (
             <div className="min-h-0 flex-1 overflow-y-auto p-4 [&_h2]:mb-1 [&_h2]:text-[1.05rem]">
-              {urgent ? (
-                <ServicesPanel key={chat.active?.id} escalation={urgent} coords={coords} />
-              ) : (
-                <TailorPanel profile={chat.profile} onChange={chat.setProfile} onSaveAbout={(about) => void chat.saveAbout(about)} topic={topic} />
-              )}
+              {urgent && <ServicesPanel key={chat.active?.id} escalation={urgent} coords={coords} />}
             </div>
           )}
 
@@ -308,26 +289,11 @@ export function ChatWidget() {
             <>
               <div ref={scrollRef} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
                 <div aria-live="polite" className="flex min-h-full flex-col gap-4 px-4 pt-4 pb-5">
-                  {messages.length === 0 && !chat.profile.aboutAnswered && (
-                    <section className="rounded-[18px] border border-line p-3.5" aria-labelledby="about-title">
-                      <h3 id="about-title" className="m-0 font-display text-base">
-                        {t('profile.title')}
-                      </h3>
-                      <AboutYouForm profile={chat.profile} onSave={(about) => void chat.saveAbout(about)} onSkip={chat.skipAbout} />
-                    </section>
-                  )}
                   {messages.length === 0 ? (
                     <div className="my-auto flex flex-col items-center gap-1 py-4 text-center">
                       <Spot name="ask" className="size-16" />
                       <h3 className="mt-3 mb-0 font-display text-xl">{t('ask.welcome')}</h3>
-                      <p className="mt-1 mb-2 text-[0.88rem] text-muted">{t('ask.welcomeHint')}</p>
-                      <div className="stagger chip-row justify-center">
-                        {TOPICS.map((tp) => (
-                          <button key={tp} type="button" className={chipSoft} onClick={() => ask(TOPIC_STARTERS[tp])}>
-                            {t(`topic.${tp}` as TKey)}
-                          </button>
-                        ))}
-                      </div>
+                      <p className="mt-1 mb-2 text-[0.88rem] text-muted">{t('ask.welcomeTypeHint')}</p>
                     </div>
                   ) : (
                     <p className="m-0 text-center text-[0.78rem] text-muted">{chat.active && formatStarted(chat.active.createdAt, lang, t('ask.today'))}</p>
@@ -346,8 +312,6 @@ export function ChatWidget() {
                       key={m.id}
                       message={m}
                       isLatest={i === messages.length - 1}
-                      onFollowUp={(text) => ask(text, { suggestion: true })}
-                      disabled={pending}
                       coords={coords}
                       locating={locating}
                       onUseLocation={shareLocation}
@@ -395,35 +359,6 @@ export function ChatWidget() {
                   onSubmit={submit}
                   className="flex items-end gap-1.5 rounded-[22px] border border-[color-mix(in_srgb,var(--brand)_30%,var(--border))] bg-surface p-1 focus-within:outline-3 focus-within:outline-offset-1 focus-within:outline-focus"
                 >
-                  <div className="relative">
-                    <button
-                      type="button"
-                      className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand"
-                      aria-label={t('ask.topics')}
-                      aria-expanded={topicsOpen}
-                      onClick={() => setTopicsOpen((o) => !o)}
-                    >
-                      <Icon name="plus" size={18} />
-                    </button>
-                    {topicsOpen && (
-                      <ul className="message-enter absolute bottom-[calc(100%+10px)] left-0 z-5 min-w-[200px] rounded-2xl border border-line bg-surface p-1.5">
-                        {TOPICS.map((tp) => (
-                          <li key={tp}>
-                            <button
-                              type="button"
-                              className="w-full rounded-[10px] px-3 py-2 text-left text-fg hover:bg-surface-2"
-                              onClick={() => {
-                                setTopicsOpen(false)
-                                ask(TOPIC_STARTERS[tp])
-                              }}
-                            >
-                              {t(`topic.${tp}` as TKey)}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
                   <label htmlFor="ask-input" className="sr-only">
                     {t('ask.placeholder')}
                   </label>
@@ -482,7 +417,7 @@ export function ChatWidget() {
         aria-expanded={open}
         aria-label={open ? t('common.close') : t('nav.ask')}
         onClick={open ? closeChat : openChat}
-        className="chat-launcher fixed right-6 bottom-6 z-60 inline-flex h-14 items-center gap-2 rounded-full bg-brand px-5 font-semibold text-on-brand max-[700px]:right-4 max-[700px]:bottom-[76px] max-[700px]:w-14 max-[700px]:justify-center max-[700px]:px-0"
+        className="chat-launcher fixed right-6 bottom-6 z-60 inline-flex h-14 items-center gap-2 rounded-xl bg-brand px-5 font-semibold text-on-brand min-[1600px]:right-10 min-[1600px]:bottom-8 min-[1600px]:h-16 min-[1600px]:px-6 min-[1600px]:text-lg max-[700px]:right-4 max-[700px]:bottom-4 max-[700px]:w-14 max-[700px]:justify-center max-[700px]:px-0"
       >
         <Icon name={open ? 'close' : 'chat'} size={22} />
         <span className="max-[700px]:hidden">{open ? t('common.close') : t('nav.ask')}</span>

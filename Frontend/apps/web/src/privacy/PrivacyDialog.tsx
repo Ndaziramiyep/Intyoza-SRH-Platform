@@ -80,12 +80,6 @@ export function PrivacyDialog({ onClose }: { onClose: () => void }) {
         ))}
       </ul>
 
-      <p className="notice notice-warn mt-5 mb-0 bg-surface-2 text-fg">
-        <Icon name="info" size={18} />
-        <span>
-          {t('privacy.sharedTip1')} <strong>{t('privacy.quickExit')}</strong> {t('privacy.sharedTip2')}
-        </span>
-      </p>
 
       <footer className="mt-6 flex flex-wrap gap-2.5 max-sm:[&>.btn]:basis-full">
         <button

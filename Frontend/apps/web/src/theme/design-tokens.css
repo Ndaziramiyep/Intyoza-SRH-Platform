@@ -1,0 +1,9 @@
+:root {
+  --color-primary: #174F46;
+  --color-secondary: #FFFFFF;
+  --color-primary-hover: color-mix(in srgb, var(--color-primary) 88%, var(--color-secondary));
+  --color-primary-soft: color-mix(in srgb, var(--color-primary) 10%, var(--color-secondary));
+  --color-primary-softer: color-mix(in srgb, var(--color-primary) 5%, var(--color-secondary));
+  --color-primary-border: color-mix(in srgb, var(--color-primary) 18%, var(--color-secondary));
+  --color-primary-muted: color-mix(in srgb, var(--color-primary) 72%, var(--color-secondary));
+}

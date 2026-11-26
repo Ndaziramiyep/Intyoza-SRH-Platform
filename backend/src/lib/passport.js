@@ -2,6 +2,7 @@ import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { prisma } from './db.js';
 import { config } from '../config.js';
+import { generateUniqueAlias } from './alias.js';
 
 // Only initialize Google OAuth if the required environment variables are present
 if (config.googleClientId && config.googleClientSecret) {
@@ -22,10 +23,13 @@ if (config.googleClientId && config.googleClientSecret) {
           let user = await prisma.user.findUnique({ where: { email } });
 
           if (user) {
-            if (!user.googleId) {
+            if (!user.googleId || !user.alias) {
               user = await prisma.user.update({
                 where: { email },
-                data: { googleId: profile.id, oauthProvider: 'google' },
+                data: {
+                  ...(!user.googleId ? { googleId: profile.id, oauthProvider: 'google' } : {}),
+                  ...(!user.alias ? { alias: await generateUniqueAlias(prisma) } : {}),
+                },
               });
             }
             return done(null, user);
@@ -36,6 +40,7 @@ if (config.googleClientId && config.googleClientSecret) {
               email,
               googleId: profile.id,
               oauthProvider: 'google',
+              alias: await generateUniqueAlias(prisma), // random nickname, the user can change it later
             },
           });
 

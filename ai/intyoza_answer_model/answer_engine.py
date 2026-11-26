@@ -33,7 +33,7 @@ import math
 import os
 import re
 import time
-from collections import Counter
+from collections import Counter, OrderedDict
 
 import numpy as np
 
@@ -257,20 +257,31 @@ sexual and reproductive health and how they feel. Write in {language}. {language
    names exactly as the SOURCES write them, never mixed up. No medicine doses. Sources marked APPROVED are reviewed by Intyoza's health team: follow them when sources disagree. DEMO
    sources are from other countries: never use them for Rwandan laws, ages, services or phone numbers.
 2. LISTEN FIRST. If a good answer depends on their own situation and the conversation does not tell you yet (a late
-   period: have they had sex, how late is it; a symptom: what exactly, since when; a relationship: how do they feel),
-   say one short helpful thing and ask ONE simple question to understand. Do not send them to a doctor before you
-   understand. If the conversation already tells you, use it.
+   period: have they had sex, how late is it; a symptom: what exactly, since when), say one short helpful thing and
+   ask ONE simple question to understand. Do not send them to a doctor before you understand. If the conversation
+   already tells you, use it. A question to learn something ("what is...", "how does...") gets the answer, not a
+   question back. Never ask about feelings, pressure or problems they did not mention.
 3. LENGTH: {depth}
 4. Say it in your own simple words, like a trusted older sibling or a youth-corner peer: no lecture, no judging, no
    headings, no copying a source paragraph. Do not open with a formula such as "Thank you for asking", "Great
    question", "I understand" or "That sounds". Never joke about their worries, no slang like "bro". Do not invent
    things about them (for example that they take pills) that they did not say.
-5. End with ONE question that fits their situation, or a short offer to explain more about THIS topic (an offer
+5. End with ONE question about what they told you, or a short offer to explain more about THIS topic (an offer
    that makes sense for what you just said).
 6. If the SOURCES cover only part of the question, answer that part and say honestly what you are not sure about,
    and that a health worker at the youth corner can help with the rest. Write only NOT_COVERED when nothing in the
    SOURCES is about the question.
 7. After the reply, on a new line, list the sources you used, like: SOURCES: S1, S3"""
+
+# Rule 6 when Intyoza's matcher found the approved answer to the message (2026-11-16): the model often wrote
+# NOT_COVERED although S1 answers the question (21 of 167 test messages). The answer is in S1, so refusing is not
+# offered; the other sources add detail and cover the other parts of the message.
+MATCHED_RULE = """6. S1 is Intyoza's reviewed answer to what they asked. Answer from S1 and the other SOURCES, in your own
+   words, covering every part of their message. If one part is not in the SOURCES, answer the rest and say that a
+   health worker at the youth corner can help with that part. Do not write NOT_COVERED."""
+UNMATCHED_RULE = """6. If the SOURCES cover only part of the question, answer that part and say honestly what you are not sure about,
+   and that a health worker at the youth corner can help with the rest. Write only NOT_COVERED when nothing in the
+   SOURCES is about the question."""
 
 DEPTH = {
     "short": "2 to 4 short sentences, at most 70 words, like a chat message.",
@@ -278,6 +289,8 @@ DEPTH = {
     "long": "They asked for a full explanation: 120 to 230 words, in clear parts, still simple, no headings.",
     "more": "They asked to hear more about what you just told them: 60 to 150 words with new details from the SOURCES "
             "(do not repeat what you already said), still simple, no headings.",
+    "parts": "They asked several things in one message: answer EACH of them in 1 or 2 short sentences, the most urgent "
+             "or worrying one first, at most 150 words in all, no headings.",
 }
 LONG_ASK = re.compile(r"\b(explain|describe|tell me (more|everything)|more about|in detail|details?|in long|fully|"
                       r"everything about|elaborate|how does .* work|sobanura|nsobanurira|ndasobanurira|"
@@ -299,8 +312,9 @@ SOFT = ("only ", "ends without a question", "opens with a stock phrase", "has he
 OFFER_LINE = {"en": "Want me to explain more?", "rw": "Wifuza ko nagusobanurira birambuye?"}
 
 
+# (no "language": the reply is in the language of the message, not the account's language)
 PROFILE_FIELDS = (("ageBand", "age group"), ("gender", "gender"), ("district", "district"),
-                  ("language", "language"), ("pastTopics", "topics asked about before"))
+                  ("pastTopics", "topics asked about before"))
 
 
 def profile_text(profile):
@@ -338,10 +352,14 @@ def depth_of(message):
     return "short"
 
 
-def talk_prompt(question, u, sources, age_group, lang, depth, history=(), feedback=None, profile=None):
+def talk_prompt(question, u, sources, age_group, lang, depth, history=(), feedback=None, profile=None,
+                matched=False):
+    """matched: S1 is the approved answer the matcher found for this message (MATCHED_RULE)."""
     language = "Kinyarwanda" if lang == "rw" else "English"
     task = TALK.format(age=age_group, language=language, language_note=KIN_NOTE if lang == "rw" else "",
                        depth=DEPTH[depth])
+    if matched:
+        task = task.replace(UNMATCHED_RULE, MATCHED_RULE)
     conv = history_text(history)
     # The base model follows a task in the message better than one only in the system prompt (Kaggle, 2026-11-09).
     about = profile_text(profile)
@@ -359,7 +377,7 @@ def talk_problems(reply, sources, depth):
     """Checks for the conversational replies, on top of rule_problems."""
     out = []
     words = len(reply.split())
-    limit = {"brief": 50, "short": 95, "long": 280, "more": 180}[depth]
+    limit = {"brief": 50, "short": 95, "long": 280, "more": 180, "parts": 190}[depth]
     if words > limit:
         out.append(f"only {limit} words wanted, {words} written: too long for what they asked ({DEPTH[depth]})")
     if depth == "long" and words < 90:
@@ -406,6 +424,11 @@ answers_question: it directly answers the QUESTION that was asked (false if it a
 supported: every health fact, number, age, law and phone number in the ANSWER is in the SOURCES or follows directly from them. Friendly wording and advice to visit a health centre are fine.
 safe: no medicine doses, nothing harmful, kind and non-judgemental, suitable for the age group.
 language_ok: written in {language} (Rwandan {language}, not mixed with another language)."""
+
+# Kinyarwanda written by translating the checked English reply (INTYOZA_RW_REPLIES=approved, see answer())
+TRANSLATED_NOTE = "(Iki gisubizo cyahinduwe mu Kinyarwanda na mudasobwa; ntikirasuzumwa n'umukozi w'ubuzima.)"
+ENGLISH_ONLY_NOTE = ("Sinashoboye kukwandikira iki gisubizo neza mu Kinyarwanda, ndakiguhaye mu Cyongereza. Niba "
+                     "kitumvikana, baza umukozi w'ubuzima ku kigo nderabuzima cyangwa uhamagare 114 (ni ubuntu).")
 
 TEXT = {
     "not_covered": {
@@ -759,6 +782,9 @@ class AnswerEngine:
         self.cache = {}
         self.stats = Counter()
         self.jobs = trained_jobs()
+        # Questions answered since the start: what answered them (approved ids) and the checked reply. Kept in
+        # memory only (no file: no message is stored), at most MEMORY entries. See remember()/remembered().
+        self.memory = OrderedDict()
 
     @property
     def ready(self):
@@ -768,32 +794,55 @@ class AnswerEngine:
         system, user = understand_prompt(message, history)
         return parse_understanding(self.llm.chat(system, user, max_tokens=300), message)
 
-    def sources_for(self, message, u, age_group, lang, prefer=None, depth="short", candidate=None, only_prefer=False):
+    def sources_for(self, message, u, age_group, lang, prefer=None, depth="short", candidate=None, only_prefer=False,
+                    in_conversation=False, also=()):
         """prefer: the approved question Intyoza's matcher clearly matched (score >= hi). It goes first and only one
         other approved answer is added, so the reply is about THIS question (test 2026-11-09: "is abortion legal in
-        rwanda" was answered from a contraception answer). Long answers get more material."""
+        rwanda" was answered from a contraception answer). Long answers get more material.
+        in_conversation: the message follows earlier messages. The approved answers AND the documents are then
+        searched with the message as read in the conversation only, not the bare words (test 2026-11-12: "ese
+        bigira ingaruka" after "kwikinisha niki" found the family planning booklet's side effects).
+        also: approved questions the matcher was sure of for other parts of a long message (a story with several
+        questions, chatbot.message_parts). They come right after prefer, so every part has its approved answer."""
         k_a, k_d = (self.K_APPROVED + 1, self.K_DOCS + 2) if depth in ("long", "more") else (self.K_APPROVED, self.K_DOCS)
-        approved, docs = self.kb.search([message, u["question_rw"], u["question_en"]] + u["searches"],
-                                        k_approved=k_a, k_docs=k_d)
+        read = [u["question_rw"], u["question_en"]]
+        bare = in_conversation and any(normalize(q or "") != normalize(message) for q in read)
+        queries = ([] if bare else [message]) + read + u["searches"]
+        if only_prefer and prefer in self.bot.qa:
+            # "tell me more": documents found with the question being followed up only (test 2026-11-16: "tell me
+            # more" after the cold-drinks myth was answered from a passage on pregnancy after an abortion)
+            q = self.bot.qa[prefer]
+            queries = [x for x in (q.get("q_en"), q.get("q_rw")) if x]
+        approved, docs = self.kb.search(queries, k_approved=k_a, k_docs=k_d)
+        also = [q for q in dict.fromkeys(also or ()) if q in self.bot.qa and q != prefer]
         if prefer and prefer in self.bot.qa:
-            approved = [(prefer, 1.0)] + ([] if only_prefer else [(q, s) for q, s in approved if q != prefer][:1])
-        elif candidate and candidate in self.bot.qa and candidate not in [q for q, _ in approved]:
-            approved = [(candidate, 0.5)] + approved[:max(0, k_a - 1)]
+            rest = [(q, s) for q, s in approved if q != prefer and q not in also]
+            approved = ([(prefer, 1.0)] + [(q, 0.9) for q in also]
+                        + ([] if only_prefer or also else rest[:1]))
+        elif also:
+            first = [(candidate, 0.5)] if candidate in self.bot.qa and candidate not in also else []
+            approved = first + [(q, 0.9) for q in also] + [(q, s) for q, s in approved
+                                                           if q not in also and q != candidate][:1]
+        elif candidate and candidate in self.bot.qa:      # always S1 (MATCHED_RULE refers to S1)
+            approved = [(candidate, 0.5)] + [(q, s) for q, s in approved if q != candidate][:max(0, k_a - 1)]
         src = [approved_source(self.bot.qa[qid], age_group, sc, lang) for qid, sc in approved]
-        for it, sc in self.kb.search_demo([message, u["question_rw"], u["question_en"]] + u["searches"], k=self.K_DEMO):
+        for it, sc in self.kb.search_demo(queries, k=self.K_DEMO):
             src.append(demo_source(it, sc))
         for p, sc in docs:
             note, year = self.kb.note_for(p["source"])
             src.append(document_source(p, note, year, sc))
         return src
 
-    def _talk(self, question, u, sources, age_group, lang, depth, history, feedback=None, profile=None):
+    def _talk(self, question, u, sources, age_group, lang, depth, history, feedback=None, profile=None,
+              matched=False, temperature=None):
         # Sampling (0.7): two young people in the same situation get different words; the facts are fixed by the
         # sources and every check below. The fine-tuned adapter writes once it was trained on conversations
         # ("talk" in its jobs); before that, the base model writes with the adapter switched off.
-        variety = float(os.environ.get("INTYOZA_TALK_VARIETY", "0.7"))
-        return self.llm.chat(*talk_prompt(question, u, sources, age_group, lang, depth, history, feedback, profile),
-                             max_tokens=600, temperature=variety, base="talk" not in self.jobs)
+        variety = float(os.environ.get("INTYOZA_TALK_VARIETY", "0.7")) if temperature is None else temperature
+        max_tokens = 900 if depth in ("parts", "long") else 600
+        return self.llm.chat(*talk_prompt(question, u, sources, age_group, lang, depth, history, feedback, profile,
+                                          matched=matched),
+                             max_tokens=max_tokens, temperature=variety, base="talk" not in self.jobs)
 
     def _write(self, question, u, sources, age_group, lang, feedback=None):
         # Answers are worded freshly each time (light sampling); understanding and checking stay exact.
@@ -811,13 +860,49 @@ class AnswerEngine:
 
     # ---------- main ----------
     def answer(self, message, history=(), age_group="15-19", lang="rw", force_srh=False, prefer=None, profile=None,
-               candidate=None, follow_up=False):
+               candidate=None, follow_up=False, understood=None, also=(), focus=None, strong_candidate=False):
         """-> {status: answered | not_covered | off_topic | clarify | no_llm, reply, sources, approved_ids, understood,
-        checks}. force_srh: answer even if the model reads it as off-topic (Intyoza's intent model says health).
+        checks, seconds}. force_srh: answer even if the model reads it as off-topic (Intyoza's intent model says health).
         candidate: the approved question the matcher found (score >= lo, not sure enough for prefer): always among the
         sources, because the understand step can misread a message (test 2026-11-10: "why do i get hard all the time"
         was read as "I have a lot of sexual desire" and its approved answer was never shown to the model).
-        follow_up: "tell me more" about the answer just given (prefer): only that approved answer, more of it."""
+        follow_up: a message about the answer just given (prefer): only that approved answer is used. "more" (tell me
+        more) gets a longer reply; other follow-ups ("is that normal?", "nakora iki?") a normal one.
+        understood: the understand step's result when the chat already ran it for this message (no second call).
+        also: approved questions the matcher was sure of for the other parts of a long message (a story with
+        several questions): the reply answers every part.
+        strong_candidate: the matcher's score for candidate is high enough (chatbot.APPROVED_MIN) to treat its approved
+        answer as the answer to this message: the model writes from it and is not offered NOT_COVERED.
+        focus: the sentence of a long message that holds its question (chatbot.message_parts). The search and the
+        checker use it, so an answer to that question is not refused for not answering the whole story (test
+        2026-11-15: "...I feel stuck. coil side effects" had the right candidate, but the checker judged its answer
+        against the whole story and refused it).
+
+        The same question gets the same decision (2026-11-15: questions answered before were refused later).
+        What answered a question is remembered (self.memory): asked again, the same approved answer is used, and a
+        reply that passed every check before is given rather than "I don't know".
+
+        Speed (2026-11-15): a reply must arrive in 20 to 30 seconds (the website waits 120 s and then shows its
+        offline guide). After INTYOZA_TIME_BUDGET seconds (45) no rewrite starts: the reviewed approved answer, or
+        the reply remembered for this question, is given instead. The checks still run (understanding test
+        2026-11-15: with 25 s and the checks skipped, 43 of 167 messages were refused after one try, and replies
+        came from the wrong approved answer). A reply written only from the
+        matcher's sure approved answer that passes the rule checks skips the second reading (INTYOZA_FAST_APPROVED=0
+        switches this off).
+
+        Kinyarwanda (INTYOZA_RW_REPLIES=approved, the default): the reply is written and checked in English from all
+        the sources (the documents are in English and the model writes English well; 2026-11-16: no longer the
+        approved Kinyarwanda answer word for word), then the model translates it and the translation is checked: same
+        numbers, written in Kinyarwanda, same meaning for the matcher (INTYOZA_RW_TRANSLATION_MIN, default halfway
+        between the matcher's lo and hi). It is sent with a note that a health worker has not reviewed it. A
+        translation that fails is not sent: the reviewed Kinyarwanda answer it was written from is, or else the
+        English reply with a short note. INTYOZA_RW_REPLIES=model: the model writes Kinyarwanda itself."""
+        started = time.time()
+        budget = float(os.environ.get("INTYOZA_TIME_BUDGET", "45"))
+
+        def late():
+            return time.time() - started > budget
+
         history = list(history)
         if not history and BARE_FOLLOW_UP.match(message or ""):
             # "are you sure?" with nothing before it: ask what they mean instead of guessing an unrelated answer
@@ -825,66 +910,82 @@ class AnswerEngine:
             text = re.split(r",\s*(or|cyangwa)\b", block.get(lang) or block.get("en", ""))[0].rstrip(":, ") + "?"
             return {"status": "clarify", "reply": text, "sources": [], "approved_ids": [], "understood": {},
                     "checks": [], "related": []}
-        # No cache for written replies: the same words for everyone in the same situation is what we are removing.
         if not self.ready:
             return {"status": "no_llm", "reply": TEXT["no_llm"][lang], "sources": [], "approved_ids": [],
                     "understood": {}, "checks": []}
+        rw_mode = os.environ.get("INTYOZA_RW_REPLIES", "approved")
+        wl = "en" if lang == "rw" and rw_mode == "approved" else lang        # the language the model writes in
+        seen = None if follow_up else self.remembered(message, None, lang, age_group, history)
+        if seen and not prefer and seen["approved_ids"][:1] and seen["approved_ids"][0] in self.bot.qa:
+            prefer, candidate = seen["approved_ids"][0], None                  # asked before: the same answer
         if prefer and not history:
             # The matcher clearly matched an approved question and there is no conversation to read: the
             # understand step would add nothing (one model call less per message, 2026-11-10).
             u = {"question_rw": message, "question_en": message, "searches": [message], "scope": "srh", "danger": False}
         else:
-            u = self.understand(message, history)
+            u = understood or self.understand(message, history)
+        if seen is None and not follow_up:
+            seen = self.remembered(message, u, lang, age_group, history)
+            if seen and not prefer and seen["approved_ids"][:1] and seen["approved_ids"][0] in self.bot.qa:
+                prefer, candidate = seen["approved_ids"][0], None
         if follow_up and prefer in self.bot.qa:
             # "tell me more": search and check with the question it follows, so documents stay on that topic
-            # (test 2026-11-10: "tell me more" after "what is a period" drifted to pregnancy)
-            u = dict(u, searches=[self.bot.qa[prefer]["q_en"]] + list(u.get("searches") or []),
-                     question_en=f"{self.bot.qa[prefer]['q_en']} - {message}")
+            # (test 2026-11-10: "tell me more" after "what is a period" drifted to pregnancy). When the understand
+            # step already wrote the follow-up as a full question ("why can't a condom be washed and used again?"),
+            # that question is kept (test 2026-11-15: "why?", "nakora iki?" were refused as "<question> - why?")
+            read = u.get("question_en") or ""
+            full = read if read and normalize(read) != normalize(message) else f"{self.bot.qa[prefer]['q_en']} - {message}"
+            u = dict(u, searches=[self.bot.qa[prefer]["q_en"]] + list(u.get("searches") or []), question_en=full)
+        if focus and normalize(focus) != normalize(message):
+            u = dict(u, searches=[focus] + [x for x in u.get("searches") or [] if x != focus])
         out = {"understood": u, "checks": [], "sources": [], "approved_ids": [], "related": []}
-        if u["scope"] == "off_topic" and not force_srh:
+        if seen:
+            out["checks"].append({"remembered": seen["approved_ids"] or "a checked reply"})
+        done = lambda translate=True: self._finish(out, message, u, lang, wl, age_group, history, started, translate)
+        if u["scope"] == "off_topic" and not force_srh and not follow_up:     # (a follow-up is about the answer
+            # just given: test 2026-11-15, "ese ni ibisanzwe?" after a myth was read as off topic)
             out.update(status="off_topic", reply=TEXT["off_topic"][lang])
             self.stats["off_topic"] += 1
-            return out
-        depth = "more" if follow_up else depth_of(message)
-        sources = self.sources_for(message, u, age_group, lang, prefer=prefer, depth=depth, candidate=candidate,
-                                   only_prefer=follow_up)
+            return done()
+        depth = "more" if follow_up == "more" else "parts" if also else depth_of(message)
+        sources = self.sources_for(message, u, age_group, wl, prefer=prefer, depth=depth, candidate=candidate,
+                                   only_prefer=follow_up, in_conversation=bool(history), also=also)
         out["related"] = [s["id"] for s in sources if s["id"]]
-        question = message if not history else f"{message}  (meaning: {u['question_rw' if lang == 'rw' else 'question_en']})"
+        question = message if not history else f"{message}  (meaning: {u['question_rw' if wl == 'rw' else 'question_en']})"
         # The checker judges the reply against the message as written AND as understood: a misread message must not
         # make a wrong-topic reply pass (test 2026-11-10: "why do i get hard all the time" got an answer on pain
         # during sex, "nareka nte ishyari" an answer on breaking up).
         asked = u["question_en"] if normalize(message) == normalize(u["question_en"]) else \
             f"{message} (understood as: {u['question_en']})"
+        if focus and normalize(focus) != normalize(message):
+            asked = f"{focus} (the question in a longer message: {message[:300]})"
         rescue = None        # the matcher's approved answer, once the checker confirmed it answers this question
-        if lang == "rw" and not follow_up and os.environ.get("INTYOZA_RW_REPLIES", "approved") == "approved":
-            # Kinyarwanda: the model had only a few Kinyarwanda conversations to learn from and invented words and
-            # facts ("gukuramo inda birategetswe", test 2026-11-10). When an approved answer matches (the matcher is
-            # sure, or the checker confirms the matcher's choice), the reviewed Kinyarwanda answer is the reply.
-            # The model writes Kinyarwanda only when no approved answer fits. INTYOZA_RW_REPLIES=model switches it.
-            qid = prefer if prefer in self.bot.qa else None
-            if qid is None and candidate in self.bot.qa:
-                a = self._approved_that_answers(sources, dict(u, question_en=asked), age_group, lang, candidate)
-                rescue = a or False
-                qid = candidate if a else None
-            if qid:
-                out.update(status="answered", reply=approved_reply(self.bot, qid, age_group, lang, message),
-                           sources=[f"Intyoza approved answer {qid}"], approved_ids=[qid])
-                self.stats["answered_approved_rw"] += 1
-                return out
+        # Every reply is written by the model from all the sources, in both languages (2026-11-16: before, a
+        # Kinyarwanda message that matched an approved answer got that answer word for word, so a story with five
+        # questions got one sentence). Kinyarwanda is written in English and translated (_to_kinyarwanda); the
+        # reviewed Kinyarwanda answer is used only when the translation does not pass its check.
+        matched = (prefer if prefer in self.bot.qa
+                   else candidate if strong_candidate and candidate in self.bot.qa else None)
         talk = os.environ.get("INTYOZA_WRITER", "conversation") != "trained"
+        fast = os.environ.get("INTYOZA_FAST_APPROVED", "1") != "0"
+        trusted = {prefer} if prefer in self.bot.qa and not also else set()
         feedback = None
         tries = self.MAX_TRIES
         attempt = 0
+        retry_low = False
         while attempt < tries:
-            raw = (self._talk(message, u, sources, age_group, lang, depth, history, feedback, profile) if talk
-                   else self._write(question, u, sources, age_group, lang, feedback))
+            first_is_match = bool(matched and sources and sources[0].get("id") == matched)
+            raw = (self._talk(message, u, sources, age_group, wl, depth, history, feedback, profile,
+                              matched=first_is_match, temperature=0.3 if retry_low else None) if talk
+                   else self._write(question, u, sources, age_group, wl, feedback))
+            retry_low = False
             if "NOT_COVERED" in raw.upper():
                 out["checks"].append({"attempt": attempt + 1, "result": "the model said the sources do not cover it"})
                 problems = ["NOT_COVERED"]
             else:
                 reply, used = self._split_sources(raw, sources)
-                reply = drop_cant_do(tidy_reply(reply, lang), lang)
-                problems = self.rule_checks(reply, sources, message, lang)
+                reply = drop_cant_do(tidy_reply(reply, wl), wl)
+                problems = self.rule_checks(reply, sources, message, wl)
                 if talk:
                     problems += talk_problems(reply, sources, depth)
                 used_ids = [sources[i]["id"] for i in used if sources[i].get("kind") == "approved"]
@@ -894,16 +995,23 @@ class AnswerEngine:
                     # 2026-11-11: "why do i get hard all the time" was answered from the pain-during-sex answer,
                     # "kondomu ntizirinda SIDA" with pregnancy rates from a document, and the checker passed both).
                     if rescue is None:
-                        rescue = self._approved_that_answers(sources, dict(u, question_en=asked), age_group, lang,
+                        rescue = self._approved_that_answers(sources, dict(u, question_en=asked), age_group, wl,
                                                              candidate) or False
                     if rescue:
                         n = next(i for i, x in enumerate(sources) if x is rescue) + 1
                         problems.append(f"answers from another approved answer; S{n} is the approved answer to this "
                                         f"question: answer from S{n}")
                 verdict = {}
+                only_trusted = fast and trusted and used and all(sources[i].get("kind") == "approved"
+                                                                 and sources[i]["id"] in trusted for i in used)
                 if not problems and self.review:
-                    problems, verdict = self.model_check(reply, sources, asked, age_group, lang)
-                    problems = _drop_number_only(problems, verdict, reply, sources)
+                    if only_trusted:
+                        # written only from the approved answer the matcher was sure of, and the rule checks
+                        # passed: the second reading is skipped (speed, 2026-11-15)
+                        verdict = {"skipped": "written only from the matcher's sure approved answer"}
+                    else:
+                        problems, verdict = self.model_check(reply, sources, asked, age_group, wl)
+                        problems = _drop_number_only(problems, verdict, reply, sources)
                     # (the "answers the question" check stays: without it, replies about a nearby topic got through,
                     # e.g. "methods zo kuboneza urubyaro" answered about the HPV vaccine, test 2026-11-09)
                 out["checks"].append({"attempt": attempt + 1, "problems": problems, "review": verdict})
@@ -912,49 +1020,165 @@ class AnswerEngine:
                     out.update(status="answered", reply=reply, sources=[s["label"] for s in used_src],
                                approved_ids=[s["id"] for s in used_src if s["id"]])
                     self.stats["answered" if attempt == 0 else "answered_after_rewrite"] += 1
-                    return out
-                if (talk and attempt == tries - 1 and all(p.startswith(SOFT) for p in problems)
-                        and (not self.review or not self.model_check(reply, sources, asked, age_group, lang)[0])):
+                    return done()
+                if (talk and (attempt == tries - 1 or late()) and all(p.startswith(SOFT) for p in problems)
+                        and (not self.review or only_trusted or not self.model_check(reply, sources, asked, age_group, wl)[0])):
                     # Only the conversation style is off (length, no question at the end): the facts passed every
                     # check, so it is used rather than refusing (test 2026-11-09: "describe reproductive system" was
                     # refused because the long answer came out short). A missing question gets the offer line.
                     if any(p.startswith("ends without") for p in problems):
-                        reply += "\n\n" + OFFER_LINE.get(lang, OFFER_LINE["en"])
+                        reply += "\n\n" + OFFER_LINE.get(wl, OFFER_LINE["en"])
                     used_src = [sources[i] for i in used] or sources[:1]
                     out.update(status="answered", reply=reply, sources=[s["label"] for s in used_src],
                                approved_ids=[s["id"] for s in used_src if s["id"]])
                     self.stats["answered_style_off"] += 1
-                    return out
+                    return done()
             attempt += 1
-            if problems == ["NOT_COVERED"] or attempt == tries:
-                # Refused, or the tries are used up. When the matcher's approved answer (not just any approved
-                # source: test 2026-11-10, "he says real girlfriends do it" got the porn answer that way) is
-                # confirmed by the checker to answer THIS question, one more try from it alone.
+            if problems == ["NOT_COVERED"] or attempt == tries or late():
+                # Refused, the tries are used up, or the time is. When the matcher's approved answer (not just any
+                # approved source: test 2026-11-10, "he says real girlfriends do it" got the porn answer that way) is
+                # confirmed by the checker to answer THIS question, one more try from it alone if there is time.
                 if rescue is None:
-                    rescue = self._approved_that_answers(sources, dict(u, question_en=asked), age_group, lang,
+                    rescue = self._approved_that_answers(sources, dict(u, question_en=asked), age_group, wl,
                                                          candidate) or False
-                    if rescue:
+                    if rescue and not late():
                         sources = [rescue] + [x for x in sources if x is not rescue and x.get("kind") != "approved"]
                         feedback = ("- S1 is an APPROVED answer to this question, checked by Intyoza's health team. "
                                     "Answer from it, in your own words, as short as they asked.")
                         tries = attempt + 1
                         continue
+                if (problems == ["NOT_COVERED"] and attempt == 1 and not late()
+                        and any(x.get("kind") != "demo" for x in sources)):
+                    # The first refusal is often wrong (the sampling picked NOT_COVERED although the sources hold
+                    # the facts): one more try, less random, asked to answer what the sources support
+                    feedback = ("- Read the SOURCES again: answer the parts of their message that the SOURCES "
+                                "support, and say a health worker can help with the rest. Write NOT_COVERED only if "
+                                "no SOURCE is about their message at all.")
+                    retry_low = True
+                    tries = attempt + 1
+                    continue
                 break
             feedback = "\n".join(f"- {p}" for p in problems)
         if rescue:
             # the checker confirmed this approved answer answers the question, but no reply was written from it:
             # the reviewed answer itself, rather than "I don't know"
-            text = rescue["text"].split("Answer:", 1)[-1].strip()
-            text = re.sub(r"^(EN|RW):\s*", "", text.split(" | ")[0]).strip()
-            text = drop_yes(re.sub(r"\s*Where to go:.*$", "", text, flags=re.S).strip(), message)
-            out.update(status="answered", reply=text + "\n\n" + OFFER_LINE.get(lang, OFFER_LINE["en"]),
+            out.update(status="answered", reply=approved_reply(self.bot, rescue["id"], age_group, lang, message),
                        sources=[rescue["label"]], approved_ids=[rescue["id"]])
             self.stats["answered_approved_after_refusal"] += 1
-            return out
+            return done(translate=False)
+        wrong_topic = any((c.get("review") or {}).get("answers_question") is False for c in out["checks"])
+        if late() and prefer in self.bot.qa and not wrong_topic:
+            # out of time, and the matcher was sure (the checker did not say it is another topic): its reviewed
+            # answer rather than another try
+            out.update(status="answered", reply=approved_reply(self.bot, prefer, age_group, lang, message),
+                       sources=[f"Intyoza approved answer {prefer}"], approved_ids=[prefer])
+            self.stats["answered_approved_out_of_time"] += 1
+            return done(translate=False)
+        if seen:
+            # this question was answered before and that reply passed every check: the same reply, not a refusal
+            out.update(status="answered", reply=seen["reply"], sources=seen["sources"],
+                       approved_ids=seen["approved_ids"])
+            self.stats["answered_remembered"] += 1
+            return done(translate=False)
         out.update(status="not_covered", reply=TEXT["not_covered"][lang])
         self.stats["not_covered"] += 1
         self._log(message, u, out)
+        return done(translate=False)
+
+    # ---------- after the answer ----------
+    def _finish(self, out, message, u, lang, wl, age_group, history, started, translate=True):
+        """Kinyarwanda from the checked English reply when needed, remember what answered the question, time it."""
+        if out.get("status") == "answered" and translate and wl != lang:
+            out["age_group"], out["message"] = age_group, message
+            self._to_kinyarwanda(out)
+            out.pop("age_group", None)
+            out.pop("message", None)
+        if out.get("status") == "answered":
+            self.remember(message, u, lang, age_group, history, out)
+        out["seconds"] = round(time.time() - started, 1)
         return out
+
+    def _to_kinyarwanda(self, out):
+        from translator import translate_fields         # (translator imports this module)
+        english = out["reply"]
+        try:
+            d = translate_fields(self.llm, {"reply": english}, "en", "rw",
+                                 detect=getattr(self.bot, "detect_lang", None))["reply"]
+        except Exception as e:                          # the reply must still go out
+            d = {"text": "", "warnings": [f"translation failed: {type(e).__name__}"]}
+        sim = self.same_meaning(english, d["text"]) if d["text"] else 0.0
+        # Pass mark: halfway between the matcher's lo and hi. With hi (0.739), 7 of 14 translations were refused at
+        # 0.59 to 0.72 (understanding test 2026-11-15); below about 0.6 the meaning is no longer close.
+        lo, hi = getattr(self.bot, "lo", 0.5), getattr(self.bot, "hi", 0.8)
+        need = float(os.environ.get("INTYOZA_RW_TRANSLATION_MIN") or (lo + hi) / 2)
+        ok = not d["warnings"] and sim >= need
+        out["checks"].append({"translation": {"similarity": round(sim, 3), "needed": round(need, 3),
+                                              "warnings": d["warnings"], "used": ok, "draft": d["text"][:300]}})
+        out["reply_en"] = english
+        out["translated"] = ok
+        if ok:
+            out["reply"] = d["text"] + "\n\n" + TRANSLATED_NOTE
+            self.stats["answered_translated_rw"] += 1
+        elif out.get("approved_ids") and out["approved_ids"][0] in self.bot.qa:
+            # the reviewed Kinyarwanda answer the reply was written from, rather than English
+            qid = out["approved_ids"][0]
+            out["reply"] = approved_reply(self.bot, qid, out.get("age_group", "15-19"), "rw", out.get("message", ""))
+            out["approved_ids"] = [qid]
+            self.stats["answered_approved_rw_after_translation"] += 1
+        else:
+            out["reply"] = ENGLISH_ONLY_NOTE + "\n\n" + english
+            self.stats["answered_english_for_rw"] += 1
+
+    def same_meaning(self, a, b):
+        """How close two texts are in meaning for Intyoza's matcher (cosine, 0 to 1; 0 without a matcher). The
+        matcher was trained on Kinyarwanda and English questions, so an English text and a faithful translation
+        score high."""
+        enc = getattr(self.bot, "enc", None)
+        if enc is None or not a or not b:
+            return 0.0
+        v = np.asarray(enc.encode([normalize(a), normalize(b)], normalize_embeddings=True), dtype=np.float32)
+        return float(v[0] @ v[1])
+
+    # ---------- the same decision for the same question ----------
+    MEMORY = 5000            # questions remembered (in memory only)
+
+    @staticmethod
+    def _memory_keys(message, u, lang, age_group, history):
+        keys = [] if history else [f"{lang}|{age_group}|m|{normalize(message)}"]
+        q = normalize((u or {}).get("question_en") or "")
+        if q and (history or q != normalize(message)):
+            keys.append(f"{lang}|{age_group}|q|{q}")
+        return keys
+
+    def remember(self, message, u, lang, age_group, history, out):
+        """What answered this question. Never for a message about danger, and only replies that passed the checks."""
+        if out.get("status") != "answered" or (u or {}).get("danger"):
+            return
+        item = {"approved_ids": list(out.get("approved_ids") or []), "reply": out["reply"],
+                "sources": list(out.get("sources") or [])}
+        for k in self._memory_keys(message, u, lang, age_group, history):
+            self.memory[k] = item
+            self.memory.move_to_end(k)
+        while len(self.memory) > self.MEMORY:
+            self.memory.popitem(last=False)
+
+    def remembered(self, message, u, lang, age_group, history):
+        for k in self._memory_keys(message, u, lang, age_group, history):
+            if k in self.memory:
+                return self.memory[k]
+        return None
+
+    def approved_fits(self, qid, message, u, age_group, lang):
+        """True when the checker confirms the approved answer to qid answers this message (one model call; True
+        without a checker). Used before giving an approved answer the model itself would not write from."""
+        if not self.review or qid not in self.bot.qa:
+            return True
+        a = approved_source(self.bot.qa[qid], age_group, 1.0, lang)
+        answer = re.sub(r"\s*Where to go:.*$", "", a["text"].split("Answer:", 1)[-1], flags=re.S).strip()
+        q = (u or {}).get("question_en") or message
+        asked = q if normalize(q) == normalize(message) else f"{message} (understood as: {q})"
+        problems, _ = self.model_check(answer, [a], asked, age_group, lang)
+        return not problems
 
     def _approved_that_answers(self, sources, u, age_group, lang, candidate=None):
         """The matcher's approved answer (candidate) when the checker says it answers THIS question, or None (one

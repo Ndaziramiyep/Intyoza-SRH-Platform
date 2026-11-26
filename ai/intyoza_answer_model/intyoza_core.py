@@ -1039,11 +1039,77 @@ def hard_negatives(encoder, qa, n=3):
     return {ids[k]: [ids[j] for j in np.argsort(-sims[k])[:n]] for k in range(len(ids))}
 
 
-def matcher_triplets(qa, ex, negs):
-    """(how a young person asked, the right question, a look-alike wrong question).
-    The look-alikes take turns, so each question is separated from all of its close neighbours."""
-    out, turn = [], {}
+# ---------------- extra training examples (understanding test, 2026-11-15) ----------------
+# Young people type in a hurry and tell a story before the question. The matcher only learned short, clean ways of
+# asking (6 words on average), and was right for 52% of misspelled Kinyarwanda messages and under 40% of stories.
+# These examples are made from the training phrasings when the matcher trains. They are not added to the Phrasings
+# tab: the question index averages every training phrasing, and scene sentences there would pull all questions
+# together. The scene sentences differ from the ones in the test (evaluation.STORY_OPENINGS), so the test stays fair.
+TRAIN_OPENINGS = {
+    "en": ["Hi, I need some advice.", "I'm a {age} year old student.", "Please keep this private.",
+           "My friends keep telling me different things.", "Sorry if this is a weird question.",
+           "I'm too shy to ask at home.", "I have nobody to talk to about it.", "Hello Intyoza.",
+           "This has been worrying me since last week.", "I'm a {who} and I'm {age}."],
+    "rw": ["Mwiriwe, mfite ikibazo.", "Ndi umunyeshuri w'imyaka {age}.", "Ndabaza mu ibanga.",
+           "Inshuti zanjye zimbwira ibintu bitandukanye.", "Mbabarira kubaza ibi.", "Ndatinya kubibaza mu rugo.",
+           "Nabuze uwo mbwira.", "Muraho Intyoza.", "Ibi bimaze icyumweru bimpangayikishije.",
+           "Ndi {who_rw}, mfite imyaka {age}."],
+}
+_WHO = [("girl", "umukobwa"), ("boy", "umuhungu")]
+
+
+def misspell(text, rng):
+    """A message as typed in a hurry: one or two words with a letter dropped, swapped or doubled, and sometimes two
+    words run together ("imibonano mpuzabitsina" -> "imibonanompuzabitsina")."""
+    words = text.split()
+    long_words = [i for i, w in enumerate(words) if sum(c.isalpha() for c in w) >= 4]
+    for i in rng.sample(long_words, min(len(long_words), rng.choice([1, 2]))):
+        w = list(words[i])
+        letters = [j for j, c in enumerate(w) if c.isalpha()]
+        j = rng.choice(letters[1:-1] or letters)
+        op = rng.choice(["drop", "swap", "double"])
+        if op == "drop":
+            del w[j]
+        elif op == "swap" and j + 1 < len(w) and w[j + 1].isalpha():
+            w[j], w[j + 1] = w[j + 1], w[j]
+        else:
+            w.insert(j, w[j])
+        words[i] = "".join(w)
+    if len(words) >= 3 and rng.random() < 0.3:
+        i = rng.randrange(len(words) - 1)
+        words[i:i + 2] = [words[i] + words[i + 1]]
+    return " ".join(words)
+
+
+def augment_examples(ex, seed=13, misspelled=0.5, story=0.35):
+    """Extra training ways of asking, made from the training phrasings: with typing mistakes (share misspelled),
+    and after one or two sentences that set the scene, before or after the question (share story).
+    Only for training the matcher (matcher_triplets); never for the question index or the test."""
+    rng = random.Random(seed)
+    test = {x["text"] for x in ex if x.get("split") == "test"}
+    out = []
     for e in ex:
+        if e.get("split") != "train" or not e.get("qa_id"):
+            continue
+        lang = e.get("lang") if e.get("lang") in TRAIN_OPENINGS else "rw"
+        if len(e["text"].split()) >= 2 and rng.random() < misspelled:
+            out.append(dict(e, text=normalize(misspell(e["text"], rng)), kind="misspelled"))
+        if rng.random() < story:
+            age = rng.choice([14, 15, 16, 17, 18, 19, 20, 22])
+            who, who_rw = rng.choice(_WHO)
+            lead = " ".join(o.format(age=age, who=who, who_rw=who_rw)
+                            for o in rng.sample(TRAIN_OPENINGS[lang], rng.choice([1, 2])))
+            text = f"{lead} {e['text']}" if rng.random() < 0.8 else f"{e['text']}. {lead}"
+            out.append(dict(e, text=normalize(text), kind="story"))
+    return [x for x in out if x["text"] not in test]          # never the text of a test phrasing
+
+
+def matcher_triplets(qa, ex, negs, augment=True):
+    """(how a young person asked, the right question, a look-alike wrong question).
+    The look-alikes take turns, so each question is separated from all of its close neighbours.
+    augment: also the misspelled and story-style ways of asking made by augment_examples."""
+    out, turn = [], {}
+    for e in list(ex) + (augment_examples(ex) if augment else []):
         if e["split"] == "train" and e["qa_id"] in qa:
             qid = e["qa_id"]
             options = negs[qid] if isinstance(negs[qid], list) else [negs[qid]]

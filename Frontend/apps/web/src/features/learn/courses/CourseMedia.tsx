@@ -33,7 +33,7 @@ export function CourseMedia({ type, media, lowData, onEnded }: Props) {
       <div className={`overflow-hidden rounded-[14px] border border-line bg-surface-2 ${type === 'video' && playing ? 'aspect-video' : ''}`}>
         {playing && media.url ? (
           type === 'video' ? (
-            <video src={media.url} controls autoPlay preload="none" onEnded={onEnded} className="size-full bg-black">
+            <video src={media.url} controls autoPlay preload="none" onEnded={onEnded} className="size-full bg-brand">
               {media.subtitlesUrl && <track kind="subtitles" src={media.subtitlesUrl} default />}
             </video>
           ) : (

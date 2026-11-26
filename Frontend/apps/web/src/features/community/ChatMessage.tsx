@@ -41,19 +41,19 @@ export function ChatMessage({ post, reply, api, onReply }: Props) {
   const bubble = mine
     ? 'rounded-br-md bg-brand text-on-brand'
     : moderator
-      ? 'rounded-bl-md border border-[color-mix(in_srgb,var(--brand)_40%,var(--border))] bg-brand-soft'
-      : 'rounded-bl-md border border-line bg-surface'
+      ? 'chat-bubble-mod rounded-bl-md border'
+      : 'rounded-bl-md border border-line bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.04)]'
 
   return (
     <article className={`message-enter flex items-end gap-2 ${mine ? 'justify-end' : ''}`}>
       {!mine && (
-        <span aria-hidden="true" className="mb-9 grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-[0.85rem] font-extrabold text-brand">
+        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center self-end rounded-full bg-surface text-[0.85rem] font-extrabold text-brand shadow-[0_0_0_1px_var(--border)]">
           {moderator ? <Icon name="shield" size={15} /> : message.author.charAt(0)}
         </span>
       )}
 
       <div className={`flex min-w-0 max-w-[80%] flex-col gap-1 max-[480px]:max-w-[86%] ${mine ? 'items-end' : 'items-start'}`}>
-        <div className={`max-w-full rounded-[18px] px-3.5 py-2.5 ${bubble}`}>
+        <div className={`max-w-full rounded-[18px] px-4 py-3 ${bubble}`}>
           {!mine && (
             <p className="m-0 mb-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.85rem] font-bold text-brand">
               {message.author}
@@ -77,22 +77,21 @@ export function ChatMessage({ post, reply, api, onReply }: Props) {
               {t(reply ? 'community.awaitingReview' : 'community.pendingNote')}
             </p>
           )}
-          <p className={`m-0 mt-1 text-right text-[0.75rem] ${mine ? 'text-on-brand/85' : 'text-muted'}`}>
-            <time dateTime={message.createdAt}>{timeAgo(message.createdAt, t)}</time>
-          </p>
-        </div>
-
-        <div className="flex items-center gap-0.5">
-          {post.status === 'published' && (
-            <button type="button" className="chat-action" aria-label={t('community.reply')} title={t('community.reply')} onClick={() => onReply(post)}>
-              <Icon name="chat" size={16} />
-            </button>
-          )}
-          {!reply && !post.isMine && !post.isModerator && (
-            <button type="button" className="chat-action" aria-expanded={reporting} aria-label={t('community.report')} title={t('community.report')} onClick={() => setReporting((r) => !r)}>
-              <Icon name="flag" size={16} />
-            </button>
-          )}
+          <div className={`mt-1.5 flex items-center justify-end gap-1 text-[0.75rem] ${mine ? 'text-on-brand/85' : 'text-muted'}`}>
+            {post.status === 'published' && (
+              <button type="button" className="chat-mini-action" aria-label={t('community.reply')} title={t('community.reply')} onClick={() => onReply(post)}>
+                <Icon name="chat" size={14} />
+              </button>
+            )}
+            {!reply && !post.isMine && !post.isModerator && (
+              <button type="button" className="chat-mini-action" aria-expanded={reporting} aria-label={t('community.report')} title={t('community.report')} onClick={() => setReporting((r) => !r)}>
+                <Icon name="flag" size={14} />
+              </button>
+            )}
+            <time dateTime={message.createdAt} className="ml-1">
+              {timeAgo(message.createdAt, t)}
+            </time>
+          </div>
         </div>
 
         {reporting && (

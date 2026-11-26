@@ -9,9 +9,9 @@ export type TeamMember = {
 
 /** The people building Intyoza, shown on the home page and in the footer. */
 export const TEAM: TeamMember[] = [
-  { name: 'Justine Neema', role: 'Backend & API' },
-  { name: 'Patrick Ndaziramiye', role: 'AI model' },
-  { name: 'Tuyishime Evode', role: 'AI service (ML)' },
+  { name: 'Justine Neema', role: 'Backend & API', photo: '/team/neema.jpeg' },
+  { name: 'Patrick Ndaziramiye', role: 'AI model', photo: '/team/patrick.webp' },
+  { name: 'Tuyishime Evode', role: 'AI service (ML)', photo: '/team/evode.jpeg' },
   { name: 'Florence Uwineza', role: 'Frontend (web & mobile)', photo: '/team/florence.webp' },
 ]
 

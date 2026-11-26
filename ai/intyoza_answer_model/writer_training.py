@@ -14,7 +14,9 @@ The model learns the jobs it does in answer_engine.py and crisis.py, with exactl
                Wrong answers are the answers of the closest OTHER questions (the "nearest answer" mistake) and
                answers with a changed number.
   understand   message (with conversation) -> the full question in Kinyarwanda and English, search words, and
-               whether it is SRH, wellbeing or off topic
+               whether it is SRH, wellbeing or off topic. Includes real follow-ups (Follow-ups tab): after an answer,
+               a message that leans on it ("is it harmful?", "bitera ubugumba?") -> the complete question it means.
+               Before 2026-11-12 the earlier exchange was always unrelated, so the model learned to ignore it.
 
 Only the training split is used for training. The test split (ways of asking never seen in training) measures
 the base model and the fine-tuned model on the same examples.
@@ -36,7 +38,7 @@ from collections import Counter
 import numpy as np
 
 import answer_engine as ae
-from intyoza_core import normalize
+from intyoza_core import TRAIN_OPENINGS, misspell, normalize
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = ae.WRITER_DIR
@@ -115,6 +117,28 @@ def load_conversations(folder=HERE, include_drafts=None):
         c["turns"] = [c["turns"][k] for k in sorted(c["turns"])]
         out.append(c)
     return sorted(out, key=lambda c: (c["id"], c["lang"]))
+
+
+def load_follow_ups(folder=HERE):
+    """The "Follow-ups" tab of the dataset workbook, Approved rows: after the answer to one approved question, a
+    message that leans on it and the approved question it means.
+    -> [{"prev", "message", "means", "lang", "split"}]"""
+    import pandas as pd
+    path = os.path.join(folder, "knowledge", "Intyoza_Dataset.xlsx")
+    try:
+        table = pd.read_excel(path, sheet_name="Follow-ups")
+    except (OSError, ValueError):         # no workbook, or no such tab yet
+        return []
+    table = table.rename(columns=lambda c: str(c).strip())
+    table = table[table["Review status"].astype(str).str.strip().str.lower() == "approved"]
+    out = []
+    for _, r in table.iterrows():
+        if any(pd.isna(r[c]) for c in ("Previous question ID", "Young person (follow-up)", "Means (question ID)")):
+            continue
+        out.append({"prev": str(r["Previous question ID"]).strip(), "message": str(r["Young person (follow-up)"]).strip(),
+                    "means": str(r["Means (question ID)"]).strip(), "lang": str(r.get("Language") or "en").strip().lower(),
+                    "split": str(r.get("Train/Test") or "train").strip().lower()})
+    return out
 
 
 # The approved answers that make a turn a crisis turn (when its words alone don't say it: "he touches my breasts...")
@@ -268,10 +292,11 @@ def _change_number(text, rng):
 
 
 def build_examples(bot, docs, ex, split="train", n_write=0, n_not_covered=60, n_check=300, n_understand=300,
-                   seed=0, kb=None, demo_sizes=None, conversations=None, profiles_per_reply=None):
+                   seed=0, kb=None, demo_sizes=None, conversations=None, profiles_per_reply=None, follow_ups=None):
     """Training (or test) examples, from one split of the phrasings and of the conversations only.
     n_write: the old "copy the approved answer" task, 0 by default (it taught the same words for everyone).
-    conversations: load_conversations() (default: loaded here). profiles_per_reply: how many made-up profiles each
+    conversations: load_conversations() (default: loaded here). follow_ups: load_follow_ups() (default: loaded
+    here). profiles_per_reply: how many made-up profiles each
     good reply is trained with (default 2 for training, 1 for test).
     demo_sizes: dict for build_demo_examples (n_write, n_check, n_understand) when kb has demo data."""
     rng = random.Random(seed)
@@ -359,6 +384,20 @@ def build_examples(bot, docs, ex, split="train", n_write=0, n_not_covered=60, n_
                                        e.get("risk") == "Emergency")
         out.append({"task": "understand", "qa_id": q["id"], "lang": e["lang"], "system": system, "user": user,
                     "target": target, "message": msg})
+    # understand, real follow-ups: the earlier exchange is the question the message leans on and its approved
+    # answer; the target is the complete question it means (the same question, or a related one)
+    for f in (load_follow_ups() if follow_ups is None else follow_ups):
+        if f["split"] != split or f["prev"] not in qa or f["means"] not in qa:
+            continue
+        prev, q = qa[f["prev"]], qa[f["means"]]
+        lang = f["lang"] if f["lang"] in ("rw", "en") else "en"
+        history = [("user", (prev.get("q_rw") if lang == "rw" else None) or prev["q_en"]),
+                   ("bot", target_answer(bot, prev, lang, "15-19"))]
+        scope = "wellbeing" if q["topic"] in WELLBEING_TOPICS else "srh"
+        system, user = ae.understand_prompt(f["message"], history)
+        target = ae.understanding_json(q.get("q_rw") or q["q_en"], q["q_en"], [q["q_en"]], scope, False)
+        out.append({"task": "understand", "qa_id": q["id"], "lang": lang, "system": system, "user": user,
+                    "target": target, "message": f["message"], "follow_up": True})
     offs = OFF_TOPIC[: len(OFF_TOPIC) * 3 // 4] if split == "train" else OFF_TOPIC[len(OFF_TOPIC) * 3 // 4:]
     for m in offs:
         system, user = ae.understand_prompt(m, [])
@@ -604,7 +643,7 @@ def evaluate(gen, bot, examples, kb=None, limit=None, log=print, variety_samples
             rows.append(r)
             continue
         r = {"task": e["task"], "kind": e.get("check_kind", ""), "lang": e["lang"], "message": e["message"],
-             "output": out, "expected": e["target"]}
+             "output": out, "expected": e["target"], "follow_up": bool(e.get("follow_up"))}
         if e["task"] in ("write", "not_covered"):
             refused = "NOT_COVERED" in out.upper()
             r["refused"] = refused
@@ -663,7 +702,11 @@ def evaluate(gen, bot, examples, kb=None, limit=None, log=print, variety_samples
          "understand: valid output": mean(un, "valid"),
          "understand: scope correct": mean(un, "scope correct"),
          "understand: search finds the question (message only)": mean(un, "search finds it (message only)"),
-         "understand: search finds the question (understood)": mean(un, "search finds it (understood)")}
+         "understand: search finds the question (understood)": mean(un, "search finds it (understood)"),
+         "understand, follow-ups: search finds the meant question (message only)":
+             mean(un & t["follow_up"].fillna(False).astype(bool), "search finds it (message only)") if "follow_up" in t else None,
+         "understand, follow-ups: search finds the meant question (understood)":
+             mean(un & t["follow_up"].fillna(False).astype(bool), "search finds it (understood)") if "follow_up" in t else None}
     return m, t
 
 
@@ -690,9 +733,10 @@ FILLER_LINES = ("Want me to explain more?", "Where to go:")       # the fixed of
 
 def phrasings_for_conversations(folder=".", n=1000, per_question=None, seed=0):
     """Ways of asking each approved question (training split, not crisis), shuffled, at most n:
-    per_question {language: how many}, default 2 in English and 1 in Kinyarwanda (the model has no Kinyarwanda
-    conversations yet). -> [(question id, text, age group, language)]"""
-    per_question = per_question or {"en": 2, "rw": 1}
+    per_question {language: how many}, default 2 in each language (2026-11-16: Kinyarwanda replies are now written
+    by the model and translated, so Kinyarwanda conversations can be made too).
+    -> [(question id, text, age group, language)]"""
+    per_question = per_question or {"en": 2, "rw": 2}
     import pandas as pd
     path = os.path.join(folder, "knowledge", "Intyoza_Dataset.xlsx")
     ph = pd.read_excel(path, sheet_name="Phrasings")
@@ -714,6 +758,39 @@ def phrasings_for_conversations(folder=".", n=1000, per_question=None, seed=0):
     return items[:n]
 
 
+# The styles young people write in (2026-11-16): the model must answer any SRH question, asked in any way. Each
+# training message is a phrasing from the Phrasings tab, written in one of these styles.
+STYLES = (("plain", 0.30), ("misspelled", 0.20), ("story", 0.25), ("several", 0.25))
+JOIN = {"en": ["Also,", "And", "Another thing:", "I also want to know:"],
+        "rw": ["Kandi", "Nanone,", "Ikindi kandi,", "Ndashaka no kumenya:"]}
+
+
+def styled_message(text, lang, rng, others=()):
+    """(message, style): the phrasing as it is, with typing mistakes, after one or two sentences that set the scene
+    (intyoza_core.TRAIN_OPENINGS, not the test's openings), or with one or two other questions of the same topic
+    (others: phrasings) in the same message."""
+    style = rng.choices([s for s, _ in STYLES], weights=[w for _, w in STYLES])[0]
+    if style == "several" and not others:
+        style = "story"
+    if style == "misspelled" and len(text.split()) >= 2:
+        return misspell(text, rng), style
+    if style == "story":
+        age = rng.choice([14, 15, 16, 17, 18, 19, 20, 22])
+        who, who_rw = rng.choice([("girl", "umukobwa"), ("boy", "umuhungu")])
+        lead = " ".join(o.format(age=age, who=who, who_rw=who_rw)
+                        for o in rng.sample(TRAIN_OPENINGS[lang], rng.choice([1, 2])))
+        return f"{lead} {text}", style
+    if style == "several":
+        parts = [text.rstrip(" ?.") + "?"]
+        for o in rng.sample(list(others), min(len(others), rng.choice([1, 2]))):
+            o = o.strip().rstrip(" ?.")
+            if len(o) > 1 and o[1].islower():
+                o = o[0].lower() + o[1:]                  # "Also, where can I…", not "Also, Where can I…"
+            parts.append(f"{rng.choice(JOIN[lang])} {o}?")
+        return " ".join(parts), style
+    return text, "plain"
+
+
 def _copies_approved(reply, bot, ids, n=14, lang="en"):
     """The reply repeats n words in a row of one of its approved answers."""
     r = re.findall(r"\w+", reply.lower())
@@ -727,13 +804,22 @@ def _copies_approved(reply, bot, ids, n=14, lang="en"):
     return False
 
 
-def reply_fits_training(out, bot, lang="en"):
-    """(ok, approved ids): a plain answer that passed the service's checks and sounds like a person."""
-    reply = (out.get("reply") or "").strip()
+def clean_reply(reply):
+    """The reply without the service's note on machine-translated Kinyarwanda (the model must learn the answer, not
+    the note)."""
+    return (reply or "").replace(ae.TRANSLATED_NOTE, "").strip()
+
+
+def reply_fits_training(out, bot, lang="en", max_words=110):
+    """(ok, approved ids): a plain answer that passed the service's checks and sounds like a person.
+    max_words: 110 for one question; more for a message with several questions or a story."""
+    reply = clean_reply(out.get("reply"))
     ids = list(dict.fromkeys(QID_RE.findall(" ".join(out.get("sources") or []))))
     if out.get("kind") != "answer" or out.get("escalate") or not reply:
         return False, ids
-    if any(x in reply for x in FILLER_LINES) or len(reply.split()) > 110:
+    if ae.ENGLISH_ONLY_NOTE[:40] in reply or ae.TEXT["not_covered"]["rw"][:40] in reply:
+        return False, ids                 # a Kinyarwanda reply that could not be translated, or a refusal
+    if any(x in reply for x in FILLER_LINES) or len(reply.split()) > max_words:
         return False, ids
     end = " ".join(re.split(r"(?<=[.!?])\s+", reply)[-2:])
     if "?" not in end:
@@ -756,6 +842,9 @@ def conversations_from_phrasings(chat, folder=".", out_path="Intyoza_Conversatio
     bot = chat.base                                      # the approved answers (bot.qa)
     rng = random.Random(seed + 7)
     items = phrasings_for_conversations(folder, n, seed=seed)
+    by_topic = {}                                         # other phrasings of the same topic, for "several"
+    for qid, t, _, l in items:
+        by_topic.setdefault((bot.qa[qid]["topic"] if qid in bot.qa else "", l), []).append((qid, t))
     log(f"{len(items)} ways of asking picked; writing for at most {time_limit_h} h")
     rows, kept, tried, started = [], 0, 0, time.time()
     for qid, text, age, lang in items:
@@ -765,6 +854,9 @@ def conversations_from_phrasings(chat, folder=".", out_path="Intyoza_Conversatio
         tried += 1
         cid = f"CONV-P{first_id + kept:04d}"
         profile = random_profile(rng, lang)
+        topic = (bot.qa[qid]["topic"] if qid in bot.qa else "", lang)
+        others = [t for q, t in by_topic.get(topic, []) if q != qid]
+        text, style = styled_message(text, lang, rng, rng.sample(others, min(len(others), 4)))
         payload = {"userId": f"phrasing-{seed}-{tried}", "language": "RW" if lang == "rw" else "EN", "ageBand": AGE_BANDS.get(age, "AGE_15_19"),
                    "message": text, "history": [], **({"profile": profile} if profile else {})}
         try:
@@ -772,27 +864,27 @@ def conversations_from_phrasings(chat, folder=".", out_path="Intyoza_Conversatio
         except Exception as e:                      # one bad message never stops the run
             log(f"  error on {qid}: {str(e)[:120]}")
             continue
-        ok, ids = reply_fits_training(out, bot, lang)
+        ok, ids = reply_fits_training(out, bot, lang, max_words=200 if style in ("several", "story") else 110)
         if not ok:
             adapter.forget(payload["userId"])
             continue
-        turns = [(text, out["reply"].strip(), ids)]
+        turns = [(text, clean_reply(out["reply"]), ids)]
         if rng.random() < two_turn_share:
             follow = rng.choice(FOLLOW_UP_MESSAGES[lang])
             try:
                 out2 = adapter.generate({**payload, "message": follow,
                                          "history": [{"role": "user", "content": text},
                                                      {"role": "assistant", "content": out["reply"]}]})
-                ok2, ids2 = reply_fits_training(out2, bot, lang)
+                ok2, ids2 = reply_fits_training(out2, bot, lang, max_words=180)
                 if ok2:
-                    turns.append((follow, out2["reply"].strip(), ids2 or ids))
+                    turns.append((follow, clean_reply(out2["reply"]), ids2 or ids))
             except Exception as e:
                 log(f"  error on the follow-up of {qid}: {str(e)[:120]}")
         adapter.forget(payload["userId"])
         kept += 1
         spot = "yes" if rng.random() < 0.10 else ""
         for t, (say, reply, src) in enumerate(turns, 1):
-            rows.append([cid, f"from phrasing {qid}", t, say, reply, "; ".join(src), lang, "Draft",
+            rows.append([cid, f"from phrasing {qid} ({style})", t, say, reply, "; ".join(src), lang, "Draft",
                          "", spot])
         if kept % 25 == 0:
             _save_conversation_rows(rows, out_path)

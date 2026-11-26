@@ -35,13 +35,16 @@ export type ApiUser = {
   ageBand: AgeBand
   gender?: Gender
   district?: string | null
+  /** Real name, optional; only the person themself sees it. */
+  name?: string | null
   /** HEALTH_REVIEWER and TRANSLATOR are the Learning Hub staff roles proposed in the plan. */
   role?: 'USER' | 'MODERATOR' | 'ADMIN' | 'HEALTH_REVIEWER' | 'TRANSLATOR'
   oauthProvider?: string | null
   createdAt: string
 }
 
-export type ProfileUpdate = { alias?: string; ageBand?: AgeBand; gender?: Gender; district?: string; language?: ApiLanguage }
+/** name: an empty string or null clears it. */
+export type ProfileUpdate = { alias?: string; name?: string | null; ageBand?: AgeBand; gender?: Gender; district?: string; language?: ApiLanguage }
 
 export type ReferralStatus = 'PENDING' | 'CONTACTED' | 'RESOLVED' | 'CANCELLED'
 
@@ -116,7 +119,7 @@ export type ApiFacility = {
   services: { id: string; facilityId: string; serviceName: string; status: ApiAvailability; costType: 'FREE' | 'SUBSIDIZED' | 'PAID' | 'UNKNOWN' }[]
 }
 
-export type ApiCategory = { id: string; slug: string; nameEn: string; nameRw: string }
+export type ApiCategory = { id: string; slug: string; nameEn: string; nameRw: string; icon?: string | null; order?: number; visible?: boolean }
 
 export type ApiArticle = {
   id: string
@@ -125,9 +128,35 @@ export type ApiArticle = {
   isLowData: boolean
   language: ApiLanguage
   categoryId: string
+  /** Picture or video uploaded with the article, when there is one. */
+  mediaUrl?: string | null
+  mediaType?: 'IMAGE' | 'VIDEO' | null
   /** Only when one article is fetched, not in the list. */
   content?: string
   category?: ApiCategory
+}
+
+/** One article this person has opened (GET /learning/my-progress). */
+export type ApiArticleProgress = {
+  id: string
+  articleId: string
+  status: 'IN_PROGRESS' | 'COMPLETED'
+  startedAt: string
+  completedAt: string | null
+  updatedAt: string
+  article: Pick<ApiArticle, 'id' | 'title' | 'format' | 'language' | 'categoryId' | 'mediaUrl' | 'mediaType'>
+}
+
+/** A belief this person sent for the team to check, with the answer once there is one. */
+export type ApiMythSubmission = {
+  id: string
+  mythText: string
+  language: ApiLanguage
+  status: 'PENDING' | 'ANSWERED'
+  verdict: 'TRUE' | 'FALSE' | 'PARTLY_TRUE' | null
+  response: string | null
+  respondedAt: string | null
+  createdAt: string
 }
 
 export type ApiMyth = { id: string; language: ApiLanguage; mythText: string; factText: string; sources: string[] }
@@ -257,6 +286,17 @@ export function createApi({ baseUrl, storage, onSignedOut }: Options) {
     article: (id: string) => request<{ article: ApiArticle }>(`/api/v1/learning/articles/${encodeURIComponent(id)}`).then((r) => r.article),
     myths: (language?: ApiLanguage) => request<{ myths: ApiMyth[] }>(`/api/v1/myths${language ? `?language=${language}` : ''}`).then((r) => r.myths),
 
+    // --- Learning progress (account needed) ---
+    learningProgress: () => authed<{ progress: ApiArticleProgress[] }>('/api/v1/learning/my-progress').then((r) => r.progress),
+    startArticle: (id: string) => authedPost<{ progress: Omit<ApiArticleProgress, 'article'> }>(`/api/v1/learning/articles/${encodeURIComponent(id)}/start`, {}).then((r) => r.progress),
+    completeArticle: (id: string) =>
+      authedPost<{ progress: Omit<ApiArticleProgress, 'article'> }>(`/api/v1/learning/articles/${encodeURIComponent(id)}/complete`, {}).then((r) => r.progress),
+
+    // --- Myths sent for checking (account needed) ---
+    mythSubmissions: () => authed<{ submissions: ApiMythSubmission[] }>('/api/v1/myths/submissions/mine').then((r) => r.submissions),
+    submitMyth: (input: { mythText: string; language?: ApiLanguage }) =>
+      authedPost<{ submission: ApiMythSubmission }>('/api/v1/myths/submissions', input).then((r) => r.submission),
+
     // --- Account ---
     /** Logs in and keeps the token. */
     login: (email: string, password: string) =>
@@ -317,11 +357,19 @@ export function createApi({ baseUrl, storage, onSignedOut }: Options) {
      * (nothing is saved; a guest id keeps each conversation apart). Recovers once from an expired
      * token or a chat the server no longer has.
      */
-    async chat(input: { message: string; sessionId?: string; suggestion?: boolean }): Promise<AiChatResponse> {
+    async chat(input: {
+      message: string
+      sessionId?: string
+      suggestion?: boolean
+      /** The conversation before this message; sent for a guest only (an account's chat is saved). */
+      history?: { role: 'user' | 'assistant'; content: string }[]
+    }): Promise<AiChatResponse> {
       const ask = (sessionId: string | undefined) => {
         const loggedIn = Boolean(token())
         const id = loggedIn ? (sessionId?.startsWith('guest-') ? undefined : sessionId) : (sessionId ?? guestSessionId())
-        return post<AiChatResponse>('/api/v1/ai/chat', { ...input, sessionId: id }, loggedIn)
+        const { history, ...rest } = input
+        const body = loggedIn ? { ...rest, sessionId: id } : { ...rest, sessionId: id, history: (history ?? []).slice(-6) }
+        return post<AiChatResponse>('/api/v1/ai/chat', body, loggedIn)
       }
       try {
         return await ask(input.sessionId)

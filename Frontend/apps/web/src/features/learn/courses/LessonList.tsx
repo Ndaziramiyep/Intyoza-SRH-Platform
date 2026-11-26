@@ -14,12 +14,13 @@ type Props = {
   currentId?: string
   /** Called after a lesson is chosen (closes the phone sheet). */
   onNavigate?: () => void
+  basePath?: string
   /** "comfortable" on the course page, "compact" in the player's sidebar. */
   density?: 'comfortable' | 'compact'
 }
 
 /** The lessons of a course in order, each with its type and time, a check when done. */
-export function LessonList({ courseSlug, lessons, isDone, currentId, onNavigate, density = 'comfortable' }: Props) {
+export function LessonList({ courseSlug, lessons, isDone, currentId, onNavigate, density = 'comfortable', basePath = '/learn' }: Props) {
   const { t, lang } = useLanguage()
   const compact = density === 'compact'
 
@@ -31,7 +32,7 @@ export function LessonList({ courseSlug, lessons, isDone, currentId, onNavigate,
         return (
           <li key={lesson.id} className={compact ? '' : 'border-b border-line last:border-b-0'}>
             <Link
-              to={`/learn/courses/${courseSlug}/lessons/${lesson.id}`}
+              to={`${basePath}/courses/${courseSlug}/lessons/${lesson.id}`}
               onClick={onNavigate}
               aria-current={current ? 'step' : undefined}
               className={`flex items-center gap-3 text-fg no-underline ${

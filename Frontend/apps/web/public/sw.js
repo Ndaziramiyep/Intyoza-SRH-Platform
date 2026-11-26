@@ -1,7 +1,7 @@
 // Intyoza service worker: keeps the app itself on the phone, so it opens and the offline guide works
 // without internet. Only the app's own files are cached. Chats, answers and anything from /api are
 // never stored here (they stay under the privacy settings in the app).
-const CACHE = 'intyoza-v1'
+const CACHE = 'intyoza-v2'
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.png', '/icons/icon-192.png', '/icons/icon-512.png']
 
 // Caches the page and the built JS/CSS it links to (/assets/... names change with every build).

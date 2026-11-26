@@ -105,8 +105,9 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
 
 /** Icon choices as a radio group. */
 export function IconPicker({ value, tone, onChange }: { value: IconName; tone: CategoryTone; onChange: (icon: IconName) => void }) {
+  const { t } = useLanguage()
   return (
-    <div role="radiogroup" aria-label="Icon" className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label={t('staff.iconPicker')} className="flex flex-wrap gap-2">
       {CATEGORY_ICONS.map((icon) => (
         <button
           key={icon}
@@ -126,8 +127,9 @@ export function IconPicker({ value, tone, onChange }: { value: IconName; tone: C
 
 /** Colour choices as a radio group. */
 export function TonePicker({ value, onChange }: { value: CategoryTone; onChange: (tone: CategoryTone) => void }) {
+  const { t } = useLanguage()
   return (
-    <div role="radiogroup" aria-label="Colour" className="flex gap-2">
+    <div role="radiogroup" aria-label={t('staff.colourPicker')} className="flex gap-2">
       {TONES.map((tone) => (
         <button
           key={tone}
@@ -162,6 +164,7 @@ export function SortableList<T>({
   onReorder: (ids: string[]) => void
   renderItem: (item: T, index: number) => ReactNode
 }) {
+  const { t } = useLanguage()
   const [dragging, setDragging] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const [announce, setAnnounce] = useState('')
@@ -208,7 +211,7 @@ export function SortableList<T>({
                 over === id && dragging !== id ? 'border-brand bg-brand-soft' : 'border-line'
               } ${dragging === id ? 'opacity-50' : ''}`}
             >
-              <span className="grid w-6 shrink-0 cursor-grab place-items-center text-muted active:cursor-grabbing" aria-hidden="true" title="Drag to reorder">
+              <span className="grid w-6 shrink-0 cursor-grab place-items-center text-muted active:cursor-grabbing" aria-hidden="true" title={t('staff.dragReorder')}>
                 <Icon name="menu" size={16} />
               </span>
               <div className="min-w-0 flex-1">{renderItem(item, index)}</div>

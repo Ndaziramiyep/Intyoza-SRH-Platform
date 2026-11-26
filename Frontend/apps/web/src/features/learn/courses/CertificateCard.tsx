@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { fill } from '@intyoza/shared/i18n/translations'
+import { formatDate as formatDay } from '@intyoza/shared/format'
+import { fill, type Lang } from '@intyoza/shared/i18n/translations'
 import type { Certificate } from '@intyoza/shared/learn/courses/types'
 import { Icon } from '../../../components/Icon'
 import { useLanguage } from '../../../i18n/context'
@@ -11,9 +12,9 @@ import { useLanguage } from '../../../i18n/context'
 const WIDTH = 1200
 const HEIGHT = 800
 
-function formatDate(iso: string, lang: string) {
+function formatDate(iso: string, lang: Lang) {
   try {
-    return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso))
+    return formatDay(iso, lang, 'long')
   } catch {
     return new Date(iso).toDateString()
   }
@@ -81,13 +82,16 @@ async function drawCertificate(text: { name: string; of: string; date: string; c
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas is not available')
 
-  const brand = '#6c4ab6'
-  const ink = '#263238'
-  ctx.fillStyle = '#fafaf8'
+  const theme = getComputedStyle(document.querySelector('.dash-page, .staff-dashboard, .auth-page') ?? document.documentElement)
+  const brand = theme.getPropertyValue('--color-primary').trim()
+  const paper = theme.getPropertyValue('--color-secondary').trim()
+  const ink = theme.getPropertyValue('--color-primary').trim()
+  ctx.fillStyle = paper
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
 
   // Soft rings in the corners, as on the card in the app.
-  ctx.strokeStyle = 'rgba(108, 74, 182, 0.08)'
+  ctx.strokeStyle = brand
+  ctx.globalAlpha = 0.08
   ctx.lineWidth = 48
   ctx.beginPath()
   ctx.arc(WIDTH - 40, 40, 200, 0, Math.PI * 2)
@@ -95,6 +99,7 @@ async function drawCertificate(text: { name: string; of: string; date: string; c
   ctx.beginPath()
   ctx.arc(60, HEIGHT - 20, 190, 0, Math.PI * 2)
   ctx.stroke()
+  ctx.globalAlpha = 1
 
   ctx.strokeStyle = brand
   ctx.lineWidth = 6
@@ -104,7 +109,7 @@ async function drawCertificate(text: { name: string; of: string; date: string; c
   ctx.beginPath()
   ctx.arc(WIDTH / 2, 210, 54, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = '#fafaf8'
+  ctx.fillStyle = paper
   ctx.font = '600 56px "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -117,10 +122,12 @@ async function drawCertificate(text: { name: string; of: string; date: string; c
   ctx.fillStyle = ink
   ctx.font = '800 64px "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif'
   ctx.fillText(text.of, WIDTH / 2, 430)
-  ctx.fillStyle = 'rgba(38, 50, 56, 0.72)'
+  ctx.fillStyle = ink
+  ctx.globalAlpha = 0.72
   ctx.font = '500 30px "Inter Variable", Inter, system-ui, sans-serif'
   ctx.fillText(text.date, WIDTH / 2, 540)
   ctx.fillText(text.code, WIDTH / 2, 590)
+  ctx.globalAlpha = 1
 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not draw the certificate'))), 'image/png'))
 }

@@ -23,9 +23,10 @@ import { useLowData } from './useLowData'
 /** Time on one lesson counted at most, so a tab left open overnight doesn't count as study. */
 const MAX_SECONDS = 60 * 60
 
-export function LessonPlayerPage() {
+export function LessonPlayerPage({ dashboardMode = false }: { dashboardMode?: boolean }) {
   const { slug = '', lessonId = '' } = useParams()
   const { t, lang } = useLanguage()
+  const basePath = dashboardMode ? '/dashboard/learn' : '/learn'
   const courseQuery = useLearnQuery(() => learnClient.course(slug), [slug])
   const lessonQuery = useLearnQuery(() => learnClient.lesson(lessonId, lang), [lessonId, lang])
   // Progress saved during this visit, ahead of the next reload of the course.
@@ -79,7 +80,7 @@ export function LessonPlayerPage() {
   if (!course || !summary) {
     return (
       <div className="container py-10">
-        <NotFound text="courses.lessonNotFound" backTo={course ? `/learn/courses/${slug}` : '/learn'} backLabel={course ? 'courses.backToCourse' : 'learn.backToHub'} />
+        <NotFound text="courses.lessonNotFound" backTo={course ? `${basePath}/courses/${slug}` : basePath} backLabel={course ? 'courses.backToCourse' : 'learn.backToHub'} />
       </div>
     )
   }
@@ -94,12 +95,12 @@ export function LessonPlayerPage() {
       <div className="grid grid-cols-[280px_minmax(0,1fr)] items-start gap-10 max-[900px]:grid-cols-1 max-[900px]:gap-5">
         {/* Desktop: the course beside the lesson. */}
         <aside className="sticky top-[92px] max-[900px]:hidden" aria-label={t('player.lessonList')}>
-          <CourseOutline course={course} currentId={lessonId} isDone={isDone} percent={percent} progressLabel={progressLabel} />
+          <CourseOutline course={course} currentId={lessonId} isDone={isDone} percent={percent} progressLabel={progressLabel} basePath={basePath} />
         </aside>
 
         {/* Phone and tablet: back to the course, and the lessons in a sheet. */}
         <div className="flex items-center justify-between gap-3 min-[901px]:hidden">
-          <Link to={`/learn/courses/${course.slug}`} className="inline-flex items-center gap-1.5 text-[0.9rem] font-semibold text-muted no-underline hover:text-brand">
+          <Link to={`${basePath}/courses/${course.slug}`} className="inline-flex items-center gap-1.5 text-[0.9rem] font-semibold text-muted no-underline hover:text-brand">
             <Icon name="arrowLeft" size={16} /> {t('courses.backToCourse')}
           </Link>
           <button type="button" className="btn btn-sm btn-outline" onClick={() => setSheetOpen(true)} aria-haspopup="dialog">
@@ -122,7 +123,7 @@ export function LessonPlayerPage() {
 
           {lessonQuery.status === 'loading' && <PageSkeleton label={t('common.loading')} rows={2} />}
           {lessonQuery.status === 'error' && <LoadError onRetry={lessonQuery.reload} />}
-          {lessonQuery.status === 'success' && !lesson && <NotFound text="courses.lessonNotFound" backTo={`/learn/courses/${course.slug}`} backLabel="courses.backToCourse" />}
+          {lessonQuery.status === 'success' && !lesson && <NotFound text="courses.lessonNotFound" backTo={`${basePath}/courses/${course.slug}`} backLabel="courses.backToCourse" />}
 
           {lesson && (
             <>
@@ -132,7 +133,7 @@ export function LessonPlayerPage() {
                 </p>
               )}
               <LessonBody key={lesson.id} lesson={lesson} onFinished={() => markDone(lesson.id)} onQuizSaved={() => setSaved((s) => ({ ...s, [lesson.id]: true }))} />
-              <LessonFooter course={course} lesson={lesson} done={isDone(lesson)} saveFailed={failedId === lesson.id} markDone={markDone} />
+              <LessonFooter course={course} lesson={lesson} done={isDone(lesson)} saveFailed={failedId === lesson.id} markDone={markDone} basePath={basePath} />
             </>
           )}
         </article>
@@ -146,6 +147,7 @@ export function LessonPlayerPage() {
           percent={percent}
           progressLabel={progressLabel}
           onNavigate={() => setSheetOpen(false)}
+          basePath={basePath}
         />
       </LessonSheet>
     </div>
@@ -160,6 +162,7 @@ function CourseOutline({
   percent,
   progressLabel,
   onNavigate,
+  basePath,
 }: {
   course: CourseDetail
   currentId: string
@@ -167,13 +170,14 @@ function CourseOutline({
   percent: number
   progressLabel: string
   onNavigate?: () => void
+  basePath: string
 }) {
   const { t, lang } = useLanguage()
   return (
     <div className="flex flex-col gap-4">
       <div>
         <Link
-          to={`/learn/courses/${course.slug}`}
+          to={`${basePath}/courses/${course.slug}`}
           onClick={onNavigate}
           className="mb-1 inline-flex items-center gap-1.5 text-[0.85rem] font-semibold text-muted no-underline hover:text-brand"
         >
@@ -185,7 +189,7 @@ function CourseOutline({
         <ProgressBar value={percent} label={progressLabel} className="flex-1" />
         <span aria-hidden="true">{fill(t('courses.percentDone'), { n: percent })}</span>
       </div>
-      <LessonList courseSlug={course.slug} lessons={course.lessons} isDone={isDone} currentId={currentId} onNavigate={onNavigate} density="compact" />
+      <LessonList courseSlug={course.slug} lessons={course.lessons} isDone={isDone} currentId={currentId} onNavigate={onNavigate} density="compact" basePath={basePath} />
     </div>
   )
 }
@@ -224,12 +228,14 @@ function LessonFooter({
   done,
   saveFailed,
   markDone,
+  basePath,
 }: {
   course: CourseDetail
   lesson: Lesson
   done: boolean
   saveFailed: boolean
   markDone: (id: string) => Promise<boolean>
+  basePath: string
 }) {
   const { t } = useLanguage()
   const navigate = useNavigate()
@@ -247,7 +253,7 @@ function LessonFooter({
     const saved = done || answerable ? true : await markDone(lesson.id)
     setLeaving(false)
     if (!saved) return
-    navigate(next ? `/learn/courses/${course.slug}/lessons/${next.id}` : `/learn/courses/${course.slug}/complete`)
+    navigate(next ? `${basePath}/courses/${course.slug}/lessons/${next.id}` : `${basePath}/courses/${course.slug}/complete`)
   }
 
   return (
@@ -275,7 +281,7 @@ function LessonFooter({
         </button>
       </div>
 
-      <section className="card flex items-center gap-4 bg-surface-2 max-sm:flex-col max-sm:items-start" aria-labelledby="lesson-ask">
+      <section className="lesson-ask card flex items-center gap-4 bg-surface-2 max-sm:flex-col max-sm:items-start" aria-labelledby="lesson-ask">
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand text-on-brand" aria-hidden="true">
           <Icon name="chat" size={20} />
         </span>

@@ -61,3 +61,12 @@ export const DISTRICTS = [
   'Rutsiro',
   'Rwamagana',
 ]
+
+/** Rwanda's 30 districts by province (the keys are PROVINCES' values), for the district picker. */
+export const DISTRICTS_BY_PROVINCE: Record<string, string[]> = {
+  'Kigali City': ['Gasabo', 'Kicukiro', 'Nyarugenge'],
+  Northern: ['Burera', 'Gakenke', 'Gicumbi', 'Musanze', 'Rulindo'],
+  Southern: ['Gisagara', 'Huye', 'Kamonyi', 'Muhanga', 'Nyamagabe', 'Nyanza', 'Nyaruguru', 'Ruhango'],
+  Eastern: ['Bugesera', 'Gatsibo', 'Kayonza', 'Kirehe', 'Ngoma', 'Nyagatare', 'Rwamagana'],
+  Western: ['Karongi', 'Ngororero', 'Nyabihu', 'Nyamasheke', 'Rubavu', 'Rusizi', 'Rutsiro'],
+}

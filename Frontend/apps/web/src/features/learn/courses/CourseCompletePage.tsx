@@ -17,9 +17,10 @@ import { useLowData } from './useLowData'
 // quiz scores (what the learner gained), the certificate when the course gives one, and one course
 // to take next. Shown only once every lesson is done; otherwise the lessons still to do.
 
-export function CourseCompletePage() {
+export function CourseCompletePage({ dashboardMode = false }: { dashboardMode?: boolean }) {
   const { slug = '' } = useParams()
   const { t, lang } = useLanguage()
+  const basePath = dashboardMode ? '/dashboard/learn' : '/learn'
   const [lowData] = useLowData()
   const query = useLearnQuery(
     () => Promise.all([learnClient.course(slug), learnClient.courseResult(slug), learnClient.courses(), learnClient.categories()]),
@@ -45,7 +46,7 @@ export function CourseCompletePage() {
   if (!course || !result) {
     return (
       <div className="container py-10">
-        <NotFound text="courses.notFound" backTo="/learn" backLabel="learn.backToHub" />
+        <NotFound text="courses.notFound" backTo={basePath} backLabel="learn.backToHub" />
       </div>
     )
   }
@@ -59,7 +60,7 @@ export function CourseCompletePage() {
         <p className="mb-2 text-[0.85rem] font-semibold text-muted">{title}</p>
         <h1 className="mt-0 mb-4 font-display text-[clamp(1.4rem,4vw,1.9rem)]">{t('complete.notYet')}</h1>
         <div className="card p-0">
-          <LessonList courseSlug={course.slug} lessons={remaining} isDone={() => false} />
+          <LessonList courseSlug={course.slug} lessons={remaining} isDone={() => false} basePath={basePath} />
         </div>
       </div>
     )
@@ -89,16 +90,16 @@ export function CourseCompletePage() {
               {t('complete.upNext')}
             </h2>
             <div className="max-w-[360px]">
-              <CourseCard course={next} category={categories.find((c) => c.id === next.categoryId)} lowData={lowData} />
+              <CourseCard course={next} category={categories.find((c) => c.id === next.categoryId)} lowData={lowData} basePath={basePath} />
             </div>
           </section>
         )}
 
         <div className="flex flex-wrap gap-3">
-          <Link to="/learn" className="btn btn-primary">
+          <Link to={basePath} className="btn btn-primary">
             {t('learn.backToHub')} <Icon name="arrowRight" size={16} />
           </Link>
-          <Link to={`/learn/courses/${course.slug}`} className="btn btn-ghost">
+          <Link to={`${basePath}/courses/${course.slug}`} className="btn btn-ghost">
             {t('courses.review')}
           </Link>
         </div>

@@ -3,7 +3,19 @@ import { aiClient } from '../lib/ai/index.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function processChatMessage({ user, sessionId, message, language, suggestion = false }) {
+/**
+ * A guest's conversation is not saved, so the app sends its last messages with each question.
+ * Only the last 6, as user or assistant text of at most 1000 characters.
+ */
+export function guestTurns(history) {
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter((h) => h && typeof h.content === 'string' && h.content.trim())
+    .slice(-6)
+    .map((h) => ({ role: h.role === 'user' ? 'user' : 'assistant', content: h.content.slice(0, 1000) }));
+}
+
+export async function processChatMessage({ user, sessionId, message, language, suggestion = false, history: guestHistory = [] }) {
   // 1. GUEST MODE (No user)
   if (!user) {
     try {
@@ -11,10 +23,10 @@ export async function processChatMessage({ user, sessionId, message, language, s
         userId: 'guest',
         conversationId: sessionId || 'guest-session',
         language: language || 'EN',
-        history: [], 
+        history: guestTurns(guestHistory),
         message,
         suggestion,
-        profile: {}, // Empty profile for guests
+        profile: {},
       });
 
       return {
@@ -33,6 +45,7 @@ export async function processChatMessage({ user, sessionId, message, language, s
         isGuest: true,
       };
     } catch (error) {
+      console.error("GUEST AI ERROR:", error.message);
       return {
         sessionId: null,
         reply: "I'm currently offline. Please try again later.",
@@ -63,7 +76,6 @@ export async function processChatMessage({ user, sessionId, message, language, s
     });
   }
 
-  // Fetch history BEFORE saving the new message
   const pastMessages = await prisma.aIChatMessage.findMany({
     where: { sessionId: session.id },
     orderBy: { createdAt: 'desc' },
@@ -74,19 +86,16 @@ export async function processChatMessage({ user, sessionId, message, language, s
     .sort((a, b) => a.createdAt - b.createdAt)
     .map((m) => ({ role: m.role.toLowerCase(), content: m.content }));
 
-  // 3. SAVE USER MESSAGE FIRST
   await prisma.aIChatMessage.create({
     data: { sessionId: session.id, role: 'USER', content: message },
   });
 
-  // 4. Build Profile for AI
   const profile = {
     gender: user.gender?.toLowerCase(),
     district: user.district,
     language: user.language?.toLowerCase(),
   };
 
-  // 5. CALL AI (Wrapped in try/catch)
   try {
     const aiResponse = await aiClient.generate({
       userId: user.id,
@@ -95,11 +104,10 @@ export async function processChatMessage({ user, sessionId, message, language, s
       history,
       message,
       suggestion,
-      profile, // Pass the profile
-      ageBand: user.ageBand, // Pass ageBand directly
+      profile,
+      ageBand: user.ageBand,
     });
 
-    // 6. Save AI Reply
     const savedReply = await prisma.aIChatMessage.create({
       data: {
         sessionId: session.id,
@@ -125,8 +133,9 @@ export async function processChatMessage({ user, sessionId, message, language, s
       isGuest: false,
     };
   } catch (error) {
-    // AI Failed, but the user's message is already saved!
-    // We return the sessionId and a fallback message so the frontend doesn't break.
+    // CATCH THE AI ERROR
+    console.error("AUTHENTICATED AI ERROR:", error.message);
+    
     const errorReply = "I'm having trouble connecting to my knowledge base right now. Your message has been saved, please try again in a moment.";
     
     await prisma.aIChatMessage.create({

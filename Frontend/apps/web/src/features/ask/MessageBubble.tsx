@@ -7,7 +7,7 @@ import type { ChatMessage } from '@intyoza/shared/chat/types'
 import { SoonNote, UrgentCard } from './EscalationCard'
 import { NearbyPlaces } from './NearbyPlaces'
 import type { Coords } from './ServicesPanel'
-import { answerBubble, chipSoft, msgRow } from './styles'
+import { answerBubble, msgRow } from './styles'
 
 // Quiet text buttons in the row under an answer (Copy, Read aloud).
 const metaButton = 'rounded-md px-1 py-0.5 text-muted hover:bg-brand-soft hover:text-fg aria-pressed:text-brand'
@@ -15,14 +15,12 @@ const metaButton = 'rounded-md px-1 py-0.5 text-muted hover:bg-brand-soft hover:
 type Props = {
   message: ChatMessage
   isLatest: boolean
-  onFollowUp: (text: string) => void
-  disabled: boolean
   coords: Coords | null
   locating: boolean
   onUseLocation: () => void
 }
 
-export function MessageBubble({ message, isLatest, onFollowUp, disabled, coords, locating, onUseLocation }: Props) {
+export function MessageBubble({ message, isLatest, coords, locating, onUseLocation }: Props) {
   const { t } = useLanguage()
   const [simple, setSimple] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -125,18 +123,6 @@ export function MessageBubble({ message, isLatest, onFollowUp, disabled, coords,
         </div>
       </div>
 
-      {isLatest && message.followUps && message.followUps.length > 0 && (
-        <div className="pl-11 max-[780px]:pl-0">
-          {!urgent && <p className="mb-1.5 text-[0.82rem] text-muted">{t('ask.next')}</p>}
-          <div className="chip-row">
-            {message.followUps.map((f) => (
-              <button key={f} type="button" className={chipSoft} disabled={disabled} onClick={() => onFollowUp(f)}>
-                {f}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

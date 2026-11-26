@@ -18,8 +18,13 @@ No uploads needed when these Kaggle secrets are set (they replace steps 3 and 4)
   INTYOZA_SHEET_ID  the Google Sheet with the data (shared "Anyone with the link: Viewer"): downloaded on every run
 It also reads the Kaggle secrets INTYOZA_API_KEY, NGROK_AUTHTOKEN and NGROK_DOMAIN (Add-ons > Secrets) into the
 environment when they exist. Works outside Kaggle too (does nothing and returns the current folder).
+
+On Google Colab (for testing while the Kaggle GPU hours are used up): the same secrets come from Colab's Secrets
+panel (key icon), and the inputs are a Google Drive folder, COLAB_INPUTS, holding what Kaggle gives as inputs:
+the dataset "intyoza" (code + matcher) and the training notebook's output "intyoza_outputs" (trained answer model).
 """
 import glob
+import json
 import os
 import shutil
 
@@ -28,6 +33,7 @@ SECRETS = ("INTYOZA_API_KEY", "NGROK_AUTHTOKEN", "NGROK_DOMAIN",
            "INTYOZA_REPO", "INTYOZA_BRANCH", "GITHUB_TOKEN", "INTYOZA_SHEET_ID",
            "INTYOZA_REVIEW_SHEET_ID", "GOOGLE_SERVICE_ACCOUNT", "INTYOZA_VARIETY")
 CODE_PATH = "ai/intyoza_answer_model"
+COLAB_INPUTS = "/content/drive/MyDrive/Intyoza_inputs"
 DATA_FILE = "Intyoza_Dataset.xlsx"
 
 
@@ -36,19 +42,23 @@ def _find(pattern, root):
 
 
 def read_secrets():
-    """Kaggle secrets -> environment variables (only the ones that exist). Returns their names."""
+    """Kaggle secrets (or Colab secrets) -> environment variables (only the ones that exist). Returns their names."""
     found = []
     try:
         from kaggle_secrets import UserSecretsClient
-        client = UserSecretsClient()
+        get = UserSecretsClient().get_secret
     except Exception:
-        return found
+        try:
+            from google.colab import userdata
+            get = userdata.get
+        except Exception:
+            return found
     for name in SECRETS:
         if os.environ.get(name):
             found.append(name)
             continue
         try:
-            value = client.get_secret(name)
+            value = get(name)
         except Exception:
             value = None
         if value:
@@ -152,11 +162,16 @@ def remove_old_torchao(verbose=True):
         print("Removed torchao (an old version blocks loading the fine-tuned model)")
 
 
-def setup(root="/kaggle/input", work=WORK, verbose=True):
+def setup(root=None, work=WORK, verbose=True):
+    if root is None:            # Kaggle inputs, or on Colab the Drive folder with the same inputs
+        import sys
+        # (Colab has an empty /kaggle/input folder too: test 2026-11-12, so Colab is checked first)
+        root = COLAB_INPUTS if "google.colab" in sys.modules else "/kaggle/input"
     if not os.path.exists(root):
         return os.getcwd()
     code = _find("intyoza_core.py", root)
-    assert code, "Add the input dataset 'intyoza' (Add Input > Your Work > Datasets)."
+    assert code, ("Add the input dataset 'intyoza' (Add Input > Your Work > Datasets)." if root.startswith("/kaggle")
+                  else f"Put the dataset 'intyoza' (unzipped) in {root} on Google Drive.")
 
     def rank(p):  # prefer the input with the most training done
         d = os.path.dirname(p)
@@ -189,6 +204,46 @@ def setup(root="/kaggle/input", work=WORK, verbose=True):
             open(marker, "w").write(z)
             if verbose:
                 print("Trained answer model from", z)
+    # The matcher trained by 1_Train.ipynb is saved as intyoza_models.zip in that notebook's output (about 2 GB, too
+    # big for Kaggle's download button, 2026-11-16). With that notebook's output added as an input, the newest zip
+    # replaces the matcher, its small models (risk, intent, language, cut-offs) and the question index. The answer
+    # model and the document index stay; the document passages are encoded again on start (get_documents.prepare).
+    zips = _find("intyoza_models.zip", root)
+    marker = os.path.join(work, "models", ".matcher_from_zip")
+    if zips and not os.path.exists(marker):
+        import zipfile
+        z = max(zips, key=os.path.getmtime)
+        keep = ("models/intyoza_matcher/", "models/intyoza_heads.joblib", "models/index_cache.npz",
+                "models/model_card.json", "models/MODEL_CARD.md")
+        with zipfile.ZipFile(z) as f:
+            names = [n for n in f.namelist() if n.startswith(keep)]
+            if any(n.startswith(keep[0]) for n in names):
+                shutil.rmtree(os.path.join(work, "models", "intyoza_matcher"), ignore_errors=True)
+                f.extractall(work, members=names)
+                open(marker, "w").write(z)
+                if verbose:
+                    print("New matcher from", z)
+    # Several matchers among the inputs (a retrained one uploaded as its own dataset, 2026-11-16: Kaggle's dataset page
+    # did not offer "New Version"): the one trained last wins, by its model_card.json, with its small models and
+    # question index. Upload intyoza_models.zip with the notebook's Upload button; Kaggle unpacks it.
+    def trained_at(models_dir):
+        try:
+            with open(os.path.join(models_dir, "model_card.json"), encoding="utf-8") as f:
+                return str(json.load(f).get("trained_at", ""))
+        except (OSError, ValueError):
+            return ""
+    found = [os.path.dirname(d) for d in _find("intyoza_matcher", root) if os.path.isdir(d)]
+    mine = os.path.join(work, "models")
+    if found:
+        newest = max(found, key=trained_at)
+        if trained_at(newest) > trained_at(mine):
+            shutil.rmtree(os.path.join(mine, "intyoza_matcher"), ignore_errors=True)
+            shutil.copytree(os.path.join(newest, "intyoza_matcher"), os.path.join(mine, "intyoza_matcher"))
+            for f in ("intyoza_heads.joblib", "index_cache.npz", "model_card.json", "MODEL_CARD.md"):
+                if os.path.exists(os.path.join(newest, f)):
+                    shutil.copy(os.path.join(newest, f), os.path.join(mine, f))
+            if verbose:
+                print(f"Newest matcher (trained {trained_at(newest)}) from {newest}")
     secrets = read_secrets()
     if verbose and secrets:
         print("Secrets:", ", ".join(secrets))

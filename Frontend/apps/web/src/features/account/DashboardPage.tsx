@@ -1,35 +1,41 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router-dom'
-import { ApiError, type ApiCommunitySpace, type ApiLanguage, type ApiReferral, type ApiUser, type ReferralStatus } from '@intyoza/shared/api/client'
-import { AGE_OPTIONS, DISTRICTS, GENDER_OPTIONS } from '@intyoza/shared/chat/about'
-import type { AgeBand, Gender } from '@intyoza/shared/chat/types'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { type ApiCommunitySpace, type ApiReferral, type ReferralStatus } from '@intyoza/shared/api/client'
 import type { IconName } from '@intyoza/shared/icons'
-import { fill, type TKey } from '@intyoza/shared/i18n/translations'
-import { coursePercent, courseState } from '@intyoza/shared/learn/courses/helpers'
-import type { CourseSummary } from '@intyoza/shared/learn/courses/types'
-import { mythOfTheDay } from '@intyoza/shared/myths/match'
-import { localizeMyth } from '@intyoza/shared/myths/translations'
-import { useMyths } from '@intyoza/shared/myths/useMyths'
+import { formatDate, timeAgo } from '@intyoza/shared/format'
+import { fill, type Lang, type TKey } from '@intyoza/shared/i18n/translations'
+import logo from '../../assets/logo.png'
 import { Icon } from '../../components/Icon'
-import { pick, useLanguage } from '../../i18n/context'
+import { LanguageSwitch } from '../../components/LanguageSwitch'
+import { useLanguage } from '../../i18n/context'
 import { api } from '../../lib/api'
 import { chatStore } from '../../lib/chat/chatStore'
-import { communityStore } from '../../lib/community/store'
-import { learnClient } from '../../lib/learn/courseClient'
+import { communityStore, useJoinedGroups } from '../../lib/community/store'
+import { preferenceStorage } from '../../lib/privacy/consent'
+import { scrollToY } from '../../lib/useScrollMemory'
+import { ThemeToggle } from '../../theme/ThemeToggle'
+import { ChatWidget } from '../ask/ChatWidget'
+import { ChatWidgetProvider } from '../ask/ChatWidgetProvider'
 import { useChatWidget } from '../ask/chatWidgetContext'
-import { ProgressBar } from '../learn/courses/ui'
+import { CommunityGroupPage } from '../community/CommunityGroupPage'
 import { displayName } from '../../lib/account'
 import { useAccount } from './context'
+import { NotificationBell, type NotificationTarget } from './Notifications'
+import { useDashboardData, type DashboardData } from './dashboardData'
+import { ArticleReader, CourseOverview, LearningOverview } from './DashboardLearning'
+import { ProfilePage } from './DashboardProfile'
+import { MythsTab } from './DashboardMyths'
 
 const label = 'mb-1.5 block text-[0.85rem] font-semibold'
-const chip = 'chip min-h-9 px-3.5 py-1 text-[0.88rem]'
-const sectionCard = 'card stagger p-7 max-sm:px-5 max-sm:py-6'
+// const chip = 'chip min-h-9 px-3.5 py-1 text-[0.88rem]'
+const sectionCard = 'stagger rounded-[24px] bg-surface p-7 shadow-[var(--shadow-soft)] max-sm:px-5 max-sm:py-6'
 
+// Bordered status badges, each in a tone that passes contrast on its own tint.
 const STATUS: Record<ReferralStatus, { key: TKey; className: string }> = {
-  PENDING: { key: 'pro.statusPending', className: 'bg-surface-2 text-fg' },
-  CONTACTED: { key: 'pro.statusContacted', className: 'bg-brand-soft text-brand' },
-  RESOLVED: { key: 'pro.statusResolved', className: 'bg-[color-mix(in_srgb,#2e9e6a_14%,var(--base))] text-[#23784f]' },
-  CANCELLED: { key: 'pro.statusCancelled', className: 'bg-surface-2 text-muted line-through' },
+  PENDING: { key: 'pro.statusPending', className: 'border-brand/30 bg-brand-soft text-brand' },
+  CONTACTED: { key: 'pro.statusContacted', className: 'border-brand/40 bg-brand-soft text-brand' },
+  RESOLVED: { key: 'pro.statusResolved', className: 'border-brand/30 bg-brand-soft text-brand' },
+  CANCELLED: { key: 'pro.statusCancelled', className: 'border-brand/30 bg-brand-soft text-brand' },
 }
 
 const TOPICS: TKey[] = ['topic.contraception', 'topic.sti', 'topic.pregnancy', 'topic.menstruation', 'topic.relationships', 'topic.consent']
@@ -42,126 +48,9 @@ function Saved({ text }: { text: string }) {
   )
 }
 
-function ProfileForm({ user }: { user: ApiUser }) {
+/** "Talk to a health professional": the call-back request form (POST /professionals/referrals). */
+function RequestForm({ setReferrals }: { setReferrals: (update: (r: ApiReferral[] | null) => ApiReferral[]) => void }) {
   const { t } = useLanguage()
-  const { updateProfile } = useAccount()
-  const [alias, setAlias] = useState(user.alias ?? '')
-  const [ageBand, setAgeBand] = useState<AgeBand>(user.ageBand)
-  const [gender, setGender] = useState<Gender>(user.gender ?? 'PREFER_NOT_TO_SAY')
-  const [district, setDistrict] = useState(user.district ?? '')
-  const [language, setLanguage] = useState<ApiLanguage>(user.language)
-  const [state, setState] = useState<'idle' | 'busy' | 'saved' | TKey>('idle')
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    setState('busy')
-    try {
-      await updateProfile({ ...(alias.trim() ? { alias: alias.trim() } : {}), ageBand, gender, language, ...(district ? { district } : {}) })
-      setState('saved')
-    } catch (err) {
-      setState(err instanceof ApiError && err.status === 409 ? 'account.errorAliasTaken' : err instanceof ApiError && err.status === 0 ? 'account.errorNetwork' : 'account.errorGeneric')
-    }
-  }
-
-  return (
-    <section className={sectionCard} aria-labelledby="profile-title">
-      <h2 id="profile-title" className="m-0 font-display text-[1.35rem]">
-        {t('account.profileTitle')}
-      </h2>
-      <p className="mt-1 mb-5 text-muted">{t('account.profileText')}</p>
-      <form className="grid gap-5" onSubmit={(e) => void submit(e)}>
-        <div>
-          <label className={label} htmlFor="profile-alias">
-            {t('account.alias')}
-          </label>
-          <input
-            id="profile-alias"
-            className="input"
-            maxLength={30}
-            autoComplete="nickname"
-            aria-describedby="profile-alias-hint"
-            placeholder="BraveLion"
-            value={alias}
-            onChange={(e) => setAlias(e.target.value)}
-          />
-          <p id="profile-alias-hint" className="mt-1.5 mb-0 text-[0.8rem] text-muted">
-            {t('account.aliasHint')}
-          </p>
-        </div>
-
-        <fieldset>
-          <legend className={label}>{t('ask.ageRange')}</legend>
-          <div className="chip-row">
-            {AGE_OPTIONS.map((o) => (
-              <button key={o.value} type="button" className={chip} aria-pressed={ageBand === o.value} onClick={() => setAgeBand(o.value)}>
-                {o.label ?? t('ask.ratherNotSay')}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend className={label}>{t('profile.gender')}</legend>
-          <div className="chip-row">
-            {GENDER_OPTIONS.map((o) => (
-              <button key={o.value} type="button" className={chip} aria-pressed={gender === o.value} onClick={() => setGender(o.value)}>
-                {t(o.label)}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label className={label} htmlFor="profile-district">
-              {t('profile.district')}
-            </label>
-            <select id="profile-district" className="select" value={district} onChange={(e) => setDistrict(e.target.value)}>
-              <option value="">{t('ask.ratherNotSay')}</option>
-              {DISTRICTS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </div>
-          <fieldset>
-            <legend className={label}>{t('account.language')}</legend>
-            <div className="chip-row">
-              {(['EN', 'RW'] as const).map((l) => (
-                <button key={l} type="button" className={chip} aria-pressed={language === l} onClick={() => setLanguage(l)}>
-                  {l === 'EN' ? 'English' : 'Kinyarwanda'}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="btn btn-primary" disabled={state === 'busy'}>
-            {state === 'busy' && <span className="spinner size-4 border-2" aria-hidden="true" />}
-            {t('profile.save')}
-          </button>
-          {state === 'saved' && <Saved text={t('profile.saved')} />}
-          {state !== 'idle' && state !== 'busy' && state !== 'saved' && (
-            <span role="alert" className="shake text-[0.88rem] font-semibold text-[#c0392b]">
-              {t(state)}
-            </span>
-          )}
-        </div>
-      </form>
-    </section>
-  )
-}
-
-type Referrals = {
-  referrals: ApiReferral[] | null
-  loadFailed: boolean
-  setReferrals: (update: (r: ApiReferral[] | null) => ApiReferral[]) => void
-}
-
-function Professionals({ referrals, loadFailed, setReferrals }: Referrals) {
-  const { t, lang } = useLanguage()
   const [contact, setContact] = useState('')
   const [topic, setTopic] = useState('')
   const [state, setState] = useState<'idle' | 'busy' | 'sent' | 'error'>('idle')
@@ -180,13 +69,11 @@ function Professionals({ referrals, loadFailed, setReferrals }: Referrals) {
     }
   }
 
-  const date = (iso: string) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
-
   return (
     <section id="professional" className={`${sectionCard} scroll-mt-24`} aria-labelledby="pro-title">
       <div className="flex items-start gap-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand">
-          <Icon name="phone" size={22} />
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-soft text-brand">
+          <Icon name="phone" size={24} />
         </span>
         <div>
           <h2 id="pro-title" className="m-0 font-display text-[1.35rem]">
@@ -196,7 +83,7 @@ function Professionals({ referrals, loadFailed, setReferrals }: Referrals) {
         </div>
       </div>
 
-      <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={(e) => void submit(e)}>
+      <form className="mt-6 grid gap-4 sm:grid-cols-2" onSubmit={(e) => void submit(e)}>
         <div>
           <label className={label} htmlFor="pro-contact">
             {t('pro.contact')}
@@ -231,133 +118,34 @@ function Professionals({ referrals, loadFailed, setReferrals }: Referrals) {
           </datalist>
         </div>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <button type="submit" className="btn btn-primary" disabled={state === 'busy'}>
+          <button type="submit" className="btn" disabled={state === 'busy'}>
             {state === 'busy' ? <span className="spinner size-4 border-2" aria-hidden="true" /> : <Icon name="send" size={16} />}
             {t('pro.submit')}
           </button>
           {state === 'sent' && <Saved text={t('pro.sent')} />}
           {state === 'error' && (
-            <span role="alert" className="shake text-[0.88rem] font-semibold text-[#c0392b]">
+            <span role="alert" className="shake text-[0.88rem] font-semibold text-brand">
               {t('account.errorGeneric')}
             </span>
           )}
         </div>
       </form>
-
-      <h3 className="mt-7 mb-3 text-base">{t('pro.mine')}</h3>
-      {referrals === null && !loadFailed && <span className="spinner block size-6" aria-label={t('community.loading')} />}
-      {loadFailed && <p className="m-0 text-muted">{t('account.errorNetwork')}</p>}
-      {referrals?.length === 0 && <p className="m-0 text-muted">{t('pro.none')}</p>}
-      {referrals && referrals.length > 0 && (
-        <ul className="grid gap-2.5">
-          {referrals.map((r) => (
-            <li key={r.id} className="flex animate-[rise_400ms_ease-out] flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-line px-4 py-3">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{r.topic || t('pro.noTopic')}</span>
-                <span className="block text-[0.85rem] text-muted">
-                  {r.contactMethod} · {date(r.createdAt)}
-                </span>
-              </span>
-              <span className={`rounded-full px-3 py-1 text-[0.8rem] font-bold ${STATUS[r.status]?.className ?? ''}`}>
-                {t(STATUS[r.status]?.key ?? 'pro.statusPending')}
-              </span>
-              {/* What the health worker handling the request wrote back. */}
-              {r.notes && (
-                <p className="m-0 mt-1.5 flex w-full items-start gap-2 rounded-xl bg-brand-soft px-3 py-2 text-[0.88rem]">
-                  <Icon name="chat" size={15} className="mt-0.5 shrink-0 text-brand" />
-                  <span>
-                    <span className="font-semibold">{t('pro.note')}:</span> {r.notes}
-                  </span>
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   )
 }
 
-type Tab = 'overview' | 'profile' | 'help'
+type Tab = 'overview' | 'chats' | 'learning' | 'myths' | 'groups' | 'help' | 'profile'
 
 const TABS: { id: Tab; icon: IconName; key: TKey }[] = [
   { id: 'overview', icon: 'home', key: 'dash.overview' },
-  { id: 'profile', icon: 'user', key: 'account.profileTitle' },
+  { id: 'chats', icon: 'chat', key: 'dash.navChats' },
+  { id: 'learning', icon: 'book', key: 'dash.navLearning' },
+  { id: 'myths', icon: 'help', key: 'dash.navMyths' },
+  { id: 'groups', icon: 'users', key: 'dash.navGroups' },
   { id: 'help', icon: 'phone', key: 'dash.help' },
+  { id: 'profile', icon: 'user', key: 'account.profileTitle' },
 ]
 
-const ACTIONS: { icon: IconName; key: TKey; to?: string }[] = [
-  { icon: 'chat', key: 'nav.ask' },
-  { icon: 'pin', key: 'nav.services', to: '/services' },
-  { icon: 'users', key: 'nav.community', to: '/community' },
-  { icon: 'book', key: 'nav.learn', to: '/learn' },
-  { icon: 'spark', key: 'nav.myths', to: '/myths' },
-]
-
-function greetingKey(): TKey {
-  const hour = new Date().getHours()
-  return hour < 12 ? 'dash.goodMorning' : hour < 18 ? 'dash.goodAfternoon' : 'dash.goodEvening'
-}
-
-/** A number that matters, which also leads to where it comes from. */
-function Stat({
-  icon,
-  value,
-  label,
-  note,
-  onClick,
-  to,
-}: {
-  icon: IconName
-  value: number | string
-  label: string
-  note?: string
-  onClick?: () => void
-  to?: string
-}) {
-  const body = (
-    <>
-      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand transition-colors group-hover:bg-brand group-hover:text-on-brand">
-        <Icon name={icon} size={22} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-display text-[1.75rem] leading-none font-bold">{value}</span>
-        <span className="mt-1 block text-[0.88rem] text-muted">{label}</span>
-        {note && <span className="block text-[0.78rem] font-semibold text-brand">{note}</span>}
-      </span>
-      <Icon name="arrowRight" size={16} className="shrink-0 text-muted transition-transform group-hover:translate-x-1 group-hover:text-brand" />
-    </>
-  )
-  const cls = 'card group flex w-full items-center gap-4 p-5 text-left text-fg no-underline transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-brand'
-  return to ? (
-    <Link to={to} className={cls}>
-      {body}
-    </Link>
-  ) : (
-    <button type="button" className={cls} onClick={onClick}>
-      {body}
-    </button>
-  )
-}
-
-/** A dashboard panel with a title and an optional link on the right. */
-function Panel({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="card p-6 max-sm:px-5" aria-labelledby={id}>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 id={id} className="m-0 font-display text-[1.2rem]">
-          {title}
-        </h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  )
-}
-
-const panelLink = 'inline-flex items-center gap-1 text-[0.88rem] font-semibold text-brand no-underline hover:underline'
-
-/** The groups this person joined, by name (GET /community/spaces), with a way in. */
 /**
  * The Safe Space groups and which of them are this person's: joined on this device, or where their
  * account has posted (the backend keeps no membership, so that is what follows them to other devices).
@@ -365,7 +153,9 @@ const panelLink = 'inline-flex items-center gap-1 text-[0.88rem] font-semibold t
  */
 function useMyGroups(userId: string) {
   const [spaces, setSpaces] = useState<ApiCommunitySpace[] | null>(null)
-  const [joined, setJoined] = useState<string[]>(() => communityStore.loadMember().joined)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const joined = useJoinedGroups()
 
   useEffect(() => {
     let active = true
@@ -373,6 +163,7 @@ function useMyGroups(userId: string) {
       async (found) => {
         if (!active) return
         setSpaces(found)
+        setFailed(false)
         const posted = await Promise.all(
           found
             .filter((s) => s._count.posts > 0)
@@ -380,415 +171,810 @@ function useMyGroups(userId: string) {
         )
         const member = communityStore.loadMember()
         const ids = [...new Set([...member.joined, ...posted.filter((id): id is string => id !== null)])]
-        if (ids.length !== member.joined.length) communityStore.saveMember({ ...member, joined: ids })
-        if (active) setJoined(ids)
+        if (active && ids.length !== member.joined.length) communityStore.saveMember({ ...member, joined: ids })
       },
-      () => active && setSpaces([]),
+      () => {
+        if (!active) return
+        setSpaces(null)
+        setFailed(true)
+      },
     )
     return () => {
       active = false
     }
-  }, [userId])
+  }, [userId, attempt])
 
-  return { spaces, joined }
+  return { spaces, joined, failed, retry: () => setAttempt((a) => a + 1) }
 }
 
-function MyGroups({ spaces, joined }: { spaces: ApiCommunitySpace[] | null; joined: string[] }) {
-  const { t } = useLanguage()
+type MyGroupsData = ReturnType<typeof useMyGroups>
 
-  const mine = spaces?.filter((s) => joined.includes(s.id)) ?? []
-  // Groups to suggest when none are joined yet.
-  const suggestions = spaces?.filter((s) => !joined.includes(s.id)).slice(0, 3) ?? []
-
-  return (
-    <Panel
-      id="dash-groups"
-      title={t('dash.myGroups')}
-      action={
-        <Link to="/community" className={panelLink}>
-          {t('dash.seeAll')} <Icon name="arrowRight" size={14} />
-        </Link>
-      }
-    >
-      {spaces === null ? (
-        <span className="spinner block size-6" aria-label={t('community.loading')} />
-      ) : mine.length > 0 ? (
-        <ul className="grid gap-2">
-          {mine.map((s) => (
-            <li key={s.id}>
-              <Link
-                to={`/community/${s.id}`}
-                className="group flex items-center gap-3 rounded-2xl border border-line px-4 py-3 text-fg no-underline transition-colors hover:border-brand"
-              >
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
-                  <Icon name="users" size={18} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{s.name}</span>
-                  <span className="block text-[0.8rem] text-muted">{fill(t('dash.posts'), { n: s._count.posts })}</span>
-                </span>
-                <span className="text-[0.85rem] font-semibold text-brand">{t('dash.open')}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div>
-          <p className="mt-0 mb-3 text-muted">{t('dash.noGroups')}</p>
-          {suggestions.length > 0 ? (
-            <ul className="flex flex-wrap gap-2">
-              {suggestions.map((s) => (
-                <li key={s.id}>
-                  <Link to={`/community/${s.id}`} className="chip no-underline">
-                    <Icon name="plus" size={14} /> {s.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Link to="/community" className="btn btn-sm btn-primary">
-              {t('home.ctaCommunity')}
-            </Link>
-          )}
-        </div>
-      )}
-    </Panel>
-  )
+/** "Today", "Yesterday" or a short date. */
+function relativeDay(iso: string, lang: Lang, t: (key: TKey) => string) {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
+  return days < 7 ? timeAgo(iso, t) : formatDate(iso, lang, 'day')
 }
 
-/** My learning: the Learning Hub courses in progress, and how many are finished, with certificates. */
-function ContinueLearning() {
-  const { t, lang } = useLanguage()
-  const [learning, setLearning] = useState<{ courses: CourseSummary[]; certificates: number } | null>(null)
+const MONTH_MS = 30 * 86_400_000
+const PAGE_SIZE = 8
 
-  useEffect(() => {
-    let active = true
-    Promise.all([learnClient.courses(), learnClient.certificates()]).then(
-      ([courses, certificates]) => active && setLearning({ courses, certificates: certificates.length }),
-      // The panel then shows the way into the Learning Hub.
-      () => active && setLearning({ courses: [], certificates: 0 }),
-    )
-    return () => {
-      active = false
-    }
-  }, [])
+/* ── Stats card ────────────────────────────────────────────────────────── */
 
-  const inProgress = (learning?.courses ?? []).filter((c) => courseState(c) === 'in_progress').slice(0, 3)
-  const finished = (learning?.courses ?? []).filter((c) => courseState(c) === 'completed').length
-
+function StatItem({ icon, label, value, children }: { icon: IconName; label: string; value: number | string; children?: ReactNode }) {
   return (
-    <Panel
-      id="dash-learn"
-      title={t('dash.learnTitle')}
-      action={
-        <Link to="/learn" className={panelLink}>
-          {t('dash.seeAll')} <Icon name="arrowRight" size={14} />
-        </Link>
-      }
-    >
-      {learning === null ? (
-        <div className="h-24 animate-pulse rounded-2xl bg-surface-2" aria-hidden="true" />
-      ) : inProgress.length > 0 ? (
-        <ul className="grid gap-2 sm:grid-cols-3">
-          {inProgress.map((course) => (
-            <li key={course.id}>
-              <Link
-                to={`/learn/courses/${course.slug}`}
-                className="flex h-full flex-col gap-2.5 rounded-2xl bg-surface-2 p-4 text-fg no-underline transition-colors hover:bg-brand-soft"
-              >
-                <span className="line-clamp-2 text-[0.92rem] leading-snug font-semibold">{pick(course.title, lang)}</span>
-                {course.progress && (
-                  <span className="mt-auto flex items-center gap-2 text-[0.8rem] font-semibold text-brand">
-                    <ProgressBar
-                      value={coursePercent(course)}
-                      label={fill(t('courses.progress'), { done: course.progress.lessonsDone, total: course.progress.lessonsTotal })}
-                      className="h-1.5 flex-1 bg-surface"
-                    />
-                    {course.progress.lessonsDone}/{course.progress.lessonsTotal}
-                  </span>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-2 p-4">
-          <p className="m-0 max-w-[46ch] text-[0.92rem] text-muted">{t('dash.learnEmpty')}</p>
-          <Link to="/learn" className="btn btn-sm btn-primary">
-            {t('dash.learnStart')}
-          </Link>
-        </div>
-      )}
-      {learning && (finished > 0 || learning.certificates > 0) && (
-        <p className="mt-3 mb-0 inline-flex items-center gap-1.5 text-[0.85rem] font-semibold text-muted">
-          <Icon name="flag" size={14} /> {fill(t('dash.learnStats'), { done: finished, certs: learning.certificates })}
-        </p>
-      )}
-    </Panel>
-  )
-}
-
-/** Today's myth (published or built in): tap to see the truth. */
-function MythToday() {
-  const { t, lang } = useLanguage()
-  const { myths } = useMyths(api, lang)
-  const myth = localizeMyth(mythOfTheDay(undefined, myths), lang)
-  const [open, setOpen] = useState(false)
-
-  return (
-    <section className="relative isolate overflow-hidden rounded-[22px] bg-brand p-6 text-on-brand" aria-labelledby="dash-myth">
-      <span className="auth-blob -top-10 -right-10 size-32" aria-hidden="true" />
-      <p id="dash-myth" className="relative m-0 text-[0.78rem] font-extrabold tracking-[0.08em] uppercase opacity-90">
-        {t('dash.mythTitle')}
-      </p>
-      <p className="relative mt-2 mb-4 text-[1.15rem] leading-snug font-bold">“{myth.claim}”</p>
-      {open ? (
-        <div className="relative animate-[rise_400ms_ease-out]">
-          <p className="m-0 mb-1 text-[0.85rem] font-extrabold uppercase opacity-90">{t('verdict.myth')}</p>
-          <p className="m-0 text-[0.92rem] leading-relaxed opacity-95">{myth.truth}</p>
-        </div>
-      ) : (
-        <button type="button" className="btn btn-sm relative bg-surface text-brand hover:bg-surface/90" onClick={() => setOpen(true)}>
-          {t('dash.showTruth')}
-        </button>
-      )}
-    </section>
-  )
-}
-
-function Overview({ user, referrals, goTo }: { user: ApiUser | null; referrals: ApiReferral[] | null; goTo: (tab: Tab) => void }) {
-  const { t, lang } = useLanguage()
-  const { openChat } = useChatWidget()
-  const threads = chatStore.loadThreads()
-  const { account } = useAccount()
-  const myGroups = useMyGroups(user?.id ?? (account?.mode === 'account' ? account.user.id : ''))
-  // Only groups that still exist count.
-  const groups = myGroups.spaces ? myGroups.spaces.filter((s) => myGroups.joined.includes(s.id)).length : myGroups.joined.length
-  const waiting = referrals?.filter((r) => r.status === 'PENDING').length ?? 0
-  const latest = referrals?.[0]
-
-  const filled = user ? [user.alias, user.ageBand !== 'UNKNOWN', user.gender && user.gender !== 'PREFER_NOT_TO_SAY', user.district].filter(Boolean).length : 0
-  const percent = Math.round((filled / 4) * 100)
-
-  return (
-    <div className="stagger grid gap-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Stat icon="chat" value={threads.length} label={t('dash.statChats')} onClick={openChat} />
-        <Stat icon="users" value={groups} label={t('dash.statGroups')} to="/community" />
-        <Stat
-          icon="phone"
-          value={referrals?.length ?? '–'}
-          label={t('dash.statRequests')}
-          note={waiting ? fill(t('dash.waiting'), { n: waiting }) : undefined}
-          onClick={() => goTo('help')}
-        />
-      </div>
-
-      <section aria-labelledby="dash-actions">
-        <h2 id="dash-actions" className="m-0 mb-3 font-display text-[1.2rem]">
-          {t('dash.quickTitle')}
-        </h2>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {ACTIONS.map((a) => {
-            const inner = (
-              <>
-                <span className="grid size-11 place-items-center rounded-2xl bg-brand-soft text-brand transition-colors group-hover:bg-brand group-hover:text-on-brand">
-                  <Icon name={a.icon} size={20} />
-                </span>
-                <span className="text-[0.9rem] font-semibold">{t(a.key)}</span>
-              </>
-            )
-            const cls =
-              'card group flex h-full w-full flex-col items-center gap-2.5 p-4 text-center text-fg no-underline transition-[transform,border-color] duration-200 hover:-translate-y-1 hover:border-brand'
-            return (
-              <li key={a.key}>
-                {a.to ? (
-                  <Link to={a.to} className={cls}>
-                    {inner}
-                  </Link>
-                ) : (
-                  <button type="button" className={cls} onClick={openChat}>
-                    {inner}
-                  </button>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="grid gap-6">
-          <MyGroups spaces={myGroups.spaces} joined={myGroups.joined} />
-          <ContinueLearning />
-          <Panel
-            id="dash-chats"
-            title={t('dash.recentChats')}
-            action={
-              <button type="button" className={panelLink} onClick={openChat}>
-                {t('dash.openChat')} <Icon name="arrowRight" size={14} />
-              </button>
-            }
-          >
-            {threads.length === 0 ? (
-              <p className="m-0 text-muted">{t('dash.noChats')}</p>
-            ) : (
-              <ul className="grid gap-2">
-                {threads.slice(0, 4).map((th) => (
-                  <li key={th.id}>
-                    <button
-                      type="button"
-                      onClick={openChat}
-                      className="flex w-full items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-2.5 text-left text-fg transition-colors hover:bg-brand-soft"
-                    >
-                      <Icon name="chat" size={16} className="shrink-0 text-brand" />
-                      <span className="min-w-0 flex-1 truncate">{th.title}</span>
-                      <span className="text-[0.78rem] text-muted">{relativeDay(th.updatedAt, lang)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        </div>
-
-        <div className="grid gap-6">
-          <MythToday />
-
-          <Panel id="dash-help" title={t('dash.help')}>
-            {latest ? (
-              <div className="flex items-center gap-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{latest.topic || t('pro.noTopic')}</span>
-                  <span className="block text-[0.82rem] text-muted">{t('dash.latestRequest')}</span>
-                </span>
-                <span className={`rounded-full px-3 py-1 text-[0.8rem] font-bold ${STATUS[latest.status]?.className ?? ''}`}>
-                  {t(STATUS[latest.status]?.key ?? 'pro.statusPending')}
-                </span>
-              </div>
-            ) : (
-              <p className="m-0 text-[0.92rem] text-muted">{t('pro.text')}</p>
-            )}
-            <button type="button" className="btn btn-sm btn-outline mt-4" onClick={() => goTo('help')}>
-              <Icon name="phone" size={15} /> {latest ? t('dash.seeRequests') : t('pro.submit')}
-            </button>
-          </Panel>
-
-          <Panel id="dash-complete" title={percent === 100 ? t('dash.complete') : t('dash.completeTitle')}>
-            <p className="mt-0 mb-4 text-[0.92rem] text-muted">{t('dash.completeText')}</p>
-            <div
-              className="h-2.5 overflow-hidden rounded-full bg-surface-2"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={percent}
-              aria-labelledby="dash-complete"
-            >
-              <span className="block h-full rounded-full bg-brand transition-[width] duration-700 ease-out" style={{ width: `${percent}%` }} />
-            </div>
-            <p className="mt-2 mb-4 text-[0.85rem] font-semibold text-brand">{percent}%</p>
-            <button type="button" className="btn btn-sm btn-outline" onClick={() => goTo('profile')}>
-              <Icon name="user" size={15} /> {t('dash.completeAction')}
-            </button>
-          </Panel>
-        </div>
+    <div className="flex min-h-[84px] items-center gap-4 p-1 max-sm:min-h-0">
+      <span className="grid size-14 shrink-0 place-items-center rounded-[18px] bg-brand-soft text-brand">
+        <Icon name={icon} size={25} />
+      </span>
+      <div className="min-w-0">
+        <p className="m-0 text-[0.9rem] text-muted">{label}</p>
+        <p className="m-0 font-display text-[2rem] leading-tight font-bold tracking-tight">{value}</p>
+        {children}
       </div>
     </div>
   )
 }
 
-/** "Today", "Yesterday" or a short date. */
-function relativeDay(iso: string, lang: string) {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
-  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' })
-  return days < 7 ? rtf.format(-days, 'day') : new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(new Date(iso))
-}
-
-/** /dashboard: the logged-in person's home: overview, profile and help from a health professional. */
-export function DashboardPage() {
-  const { t, lang } = useLanguage()
-  const { account, user, logout } = useAccount()
-  const [params, setParams] = useSearchParams()
-  const tab: Tab = TABS.some((x) => x.id === params.get('tab')) ? (params.get('tab') as Tab) : 'overview'
-  const [referrals, setReferralList] = useState<ApiReferral[] | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
-  const loggedIn = account?.mode === 'account'
-
-  useEffect(() => {
-    if (loggedIn) api.referrals().then(setReferralList, () => setLoadFailed(true))
-  }, [loggedIn])
-
-  if (!loggedIn) return <Navigate to="/login?next=/dashboard" replace />
-
-  const goTo = (next: Tab) => {
-    setParams(next === 'overview' ? {} : { tab: next }, { replace: true })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  const name = displayName(user ?? account.user)
-  const since = user ? new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(new Date(user.createdAt)) : null
+function StatsCard({ threads, groups, referrals, data }: { threads: number; groups: { count: number; names: string[] }; referrals: ApiReferral[] | null; data: DashboardData }) {
+  const { t } = useLanguage()
+  const [now] = useState(() => Date.now())
+  const recentChats = chatStore.loadThreads().filter((th) => now - new Date(th.updatedAt).getTime() < MONTH_MS).length
+  const waiting = referrals?.filter((r) => r.status === 'PENDING').length ?? 0
+  const progress = data.progress.data
+  const finished = progress?.filter((p) => p.status === 'COMPLETED').length
+  const reading = progress?.filter((p) => p.status === 'IN_PROGRESS').length ?? 0
 
   return (
-    <div className="container py-8 max-sm:py-5">
-      <header className="auth-panel relative isolate mb-6 overflow-hidden rounded-[32px] p-8 max-sm:p-6">
-        <span className="auth-blob -top-14 -right-8 size-48" aria-hidden="true" />
-        <span className="auth-blob right-40 -bottom-24 size-56" aria-hidden="true" />
-        <span className="auth-blob top-6 left-1/3 size-24" aria-hidden="true" />
-        <div className="stagger relative flex flex-wrap items-center gap-5">
-          <span className="grid size-18 shrink-0 place-items-center rounded-3xl bg-[color-mix(in_srgb,var(--base)_20%,transparent)] font-display text-[2rem] font-bold uppercase">
-            {name.charAt(0) || '?'}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="m-0 text-[0.9rem] opacity-85">{t(greetingKey())},</p>
-            <h1 className="m-0 truncate font-display text-[clamp(1.5rem,4vw,2.2rem)]">{name}</h1>
-            <p className="mt-1 mb-0 truncate text-[0.85rem] opacity-85">
-              {user?.email ? `${user.email} · ` : ''}
-              {since && `${t('account.memberSince')} ${since}`}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm border-[color-mix(in_srgb,var(--base)_55%,transparent)] bg-transparent text-on-brand hover:bg-[color-mix(in_srgb,var(--base)_15%,transparent)]"
-            onClick={logout}
-          >
-            <Icon name="arrowLeft" size={16} /> {t('account.logout')}
-          </button>
-        </div>
-      </header>
+    <section className="grid grid-cols-4 gap-5 max-[1280px]:grid-cols-2 max-sm:grid-cols-1 max-sm:gap-3" aria-label={t('dash.overview')}>
+      <div className="dash-stat-card">
+        <StatItem icon="chat" label={t('dash.statChats')} value={threads}>
+          <p className="m-0 mt-1 inline-flex items-center gap-1 text-[0.8rem] text-muted">
+            <Icon name="arrowRight" size={14} className="-rotate-90 text-brand" />
+            <strong className="text-brand">{fill(t('dash.thisMonth'), { n: recentChats })}</strong>
+          </p>
+        </StatItem>
+      </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[220px_1fr]">
-        <nav aria-label={t('account.myDashboard')} className="lg:sticky lg:top-24">
-          <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col">
-            {TABS.map((x) => (
-              <li key={x.id} className="shrink-0">
+      <div className="dash-stat-card">
+        <StatItem icon="users" label={t('dash.statGroups')} value={groups.count}>
+          {groups.names.length > 0 && (
+            <span className="mt-1.5 flex -space-x-2" aria-hidden="true">
+              {groups.names.slice(0, 5).map((name) => (
+                <span key={name} className="grid size-7 place-items-center rounded-full border-2 border-surface bg-brand-soft text-[0.7rem] font-bold text-brand" title={name}>
+                  {name.charAt(0)}
+                </span>
+              ))}
+            </span>
+          )}
+        </StatItem>
+      </div>
+
+      <div className="dash-stat-card">
+        <StatItem icon="book" label={t('dash.statLearning')} value={finished ?? '–'}>
+          {reading > 0 && (
+            <p className="m-0 mt-1 inline-flex items-center gap-1 text-[0.8rem] text-brand">
+              <Icon name="clock" size={14} />
+              <strong>{fill(t('dash.inProgress'), { n: reading })}</strong>
+            </p>
+          )}
+        </StatItem>
+      </div>
+
+      <div className="dash-stat-card transition-colors hover:border-brand/25 hover:bg-brand-soft/30">
+        <StatItem icon="phone" label={t('dash.statRequests')} value={referrals?.length ?? '–'}>
+          {waiting > 0 && (
+            <p className="m-0 mt-1 inline-flex items-center gap-1 text-[0.8rem] text-brand">
+              <Icon name="clock" size={14} />
+              <strong>{fill(t('dash.waiting'), { n: waiting })}</strong>
+            </p>
+          )}
+          <Link to="/dashboard?tab=help" className="mt-2 flex w-fit items-center gap-1 text-[0.82rem] font-semibold text-brand no-underline hover:underline">
+            {t('pro.submit')}
+          </Link>
+        </StatItem>
+      </div>
+    </section>
+  )
+}
+
+/* ── Table card: search, sort, pagination ──────────────────────────────── */
+
+type Column<T> = { label: TKey; cell: (row: T) => ReactNode; className?: string }
+
+function TableCard<T>({
+  id,
+  title,
+  sub,
+  rows,
+  columns,
+  getKey,
+  getDate,
+  getText,
+  query,
+  loading,
+  empty,
+  action,
+}: {
+  id: string
+  title: string
+  sub: string
+  rows: T[] | null
+  columns: Column<T>[]
+  getKey: (row: T) => string
+  getDate: (row: T) => string
+  getText: (row: T) => string
+  /** The search in the page header; the card has its own search too. */
+  query: string
+  loading?: boolean
+  empty: string
+  action?: ReactNode
+}) {
+  const { t } = useLanguage()
+  const [search, setSearch] = useState('')
+  const [order, setOrder] = useState<'newest' | 'oldest'>('newest')
+  const [page, setPage] = useState(1)
+
+  const terms = [query, search].map((q) => q.trim().toLowerCase()).filter(Boolean)
+  // Lists here are short (a person's own requests, chats and groups), so this runs on each render.
+  const filtered = (rows ?? [])
+    .filter((row) => terms.every((term) => getText(row).toLowerCase().includes(term)))
+    .sort((a, b) => (order === 'newest' ? -1 : 1) * (new Date(getDate(a)).getTime() - new Date(getDate(b)).getTime()))
+
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const current = Math.min(page, pages)
+  const shown = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
+  // 1 2 3 … 40: the first pages, the current one and the last.
+  const pageList = [...new Set([1, 2, 3, current - 1, current, current + 1, pages])].filter((p) => p >= 1 && p <= pages).sort((a, b) => a - b)
+
+  return (
+    <section className="dash-card" aria-labelledby={id}>
+      <div className="flex flex-wrap items-start justify-between gap-4 px-7 pt-8 pb-6 max-sm:px-5">
+        <div>
+          <h2 id={id} className="m-0 font-display text-[1.4rem] font-bold tracking-tight">
+            {title}
+          </h2>
+          <p className="mt-1.5 mb-0 text-[0.85rem] font-medium text-brand">{sub}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 max-sm:w-full">
+          <label className="relative block">
+            <span className="sr-only">{t('dash.search')}</span>
+            <Icon name="search" size={17} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+              placeholder={t('dash.search')}
+              className="dash-field w-[210px] pr-3 pl-10 max-sm:w-full"
+            />
+          </label>
+          <label className="dash-field flex items-center gap-1.5 pr-2 pl-3.5 text-muted">
+            {t('dash.sortBy')}:
+            <select
+              value={order}
+              onChange={(e) => setOrder(e.target.value as 'newest' | 'oldest')}
+              className="cursor-pointer bg-transparent pr-1 font-semibold text-fg outline-none"
+            >
+              <option value="newest">{t('dash.newest')}</option>
+              <option value="oldest">{t('dash.oldest')}</option>
+            </select>
+          </label>
+          {action}
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] border-collapse text-left text-[0.9rem] font-medium">
+          <thead>
+            <tr className="border-b border-line text-[0.8rem] text-muted">
+              {columns.map((c) => (
+                <th key={c.label} scope="col" className={`px-7 pt-1 pb-4 font-medium max-sm:px-4 ${c.className ?? ''}`}>
+                  {t(c.label)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {loading || rows === null ? (
+              Array.from({ length: 3 }, (_, i) => (
+                <tr key={i} className="border-b border-line">
+                  <td colSpan={columns.length} className="px-7 py-4">
+                    <span className="block h-5 animate-pulse rounded-lg bg-surface-2" />
+                  </td>
+                </tr>
+              ))
+            ) : shown.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="px-7 py-12 text-center text-muted">
+                  {rows.length === 0 ? empty : t('dash.noMatch')}
+                </td>
+              </tr>
+            ) : (
+              shown.map((row) => (
+                <tr key={getKey(row)} className="border-b border-line transition-colors last:border-0 hover:bg-[color-mix(in_srgb,var(--brand)_4%,transparent)]">
+                  {columns.map((c) => (
+                    <td key={c.label} className={`px-7 py-4 align-middle max-sm:px-4 ${c.className ?? ''}`}>
+                      {c.cell(row)}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 px-7 py-5 text-[0.85rem] text-muted max-sm:px-5">
+        <p className="m-0">
+          {fill(t('dash.showing'), {
+            from: filtered.length ? (current - 1) * PAGE_SIZE + 1 : 0,
+            to: Math.min(current * PAGE_SIZE, filtered.length),
+            total: filtered.length,
+          })}
+        </p>
+        {pages > 1 && (
+          <nav className="flex items-center gap-1.5" aria-label={title}>
+            <button type="button" className="pager-btn" aria-label={t('land.prev')} disabled={current === 1} onClick={() => setPage(current - 1)}>
+              <Icon name="chevronRight" size={14} className="rotate-180" />
+            </button>
+            {pageList.map((p, i) => (
+              <span key={p} className="flex items-center gap-1.5">
+                {i > 0 && p - pageList[i - 1] > 1 && <span aria-hidden="true">…</span>}
                 <button
                   type="button"
-                  aria-current={tab === x.id ? 'page' : undefined}
-                  onClick={() => goTo(x.id)}
-                  className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left font-semibold whitespace-nowrap text-muted transition-colors lg:whitespace-normal hover:bg-brand-soft hover:text-brand aria-[current=page]:bg-brand aria-[current=page]:text-on-brand"
+                  className="pager-btn"
+                  aria-label={fill(t('dash.pageN'), { n: p })}
+                  aria-current={p === current ? 'page' : undefined}
+                  onClick={() => setPage(p)}
                 >
-                  <Icon name={x.icon} size={18} className="shrink-0" /> {t(x.key)}
+                  {p}
                 </button>
-              </li>
+              </span>
             ))}
-          </ul>
-        </nav>
+            <button type="button" className="pager-btn" aria-label={t('land.next')} disabled={current === pages} onClick={() => setPage(current + 1)}>
+              <Icon name="chevronRight" size={14} />
+            </button>
+          </nav>
+        )}
+      </div>
+    </section>
+  )
+}
 
-        <div key={tab} className="page-enter min-w-0">
-          {tab === 'overview' && <Overview user={user} referrals={referrals} goTo={goTo} />}
+function StatusBadge({ status }: { status: ReferralStatus }) {
+  const { t } = useLanguage()
+  const s = STATUS[status] ?? STATUS.PENDING
+  return <span className={`inline-block rounded-md border px-3 py-1 text-[0.8rem] font-semibold whitespace-nowrap ${s.className}`}>{t(s.key)}</span>
+}
+
+function RequestsTable({ referrals, loadFailed, query, action }: { referrals: ApiReferral[] | null; loadFailed: boolean; query: string; action?: ReactNode }) {
+  const { t, lang } = useLanguage()
+  const date = (iso: string) => formatDate(iso, lang)
+
+  return (
+    <TableCard<ApiReferral>
+      id="dash-requests"
+      title={t('pro.mine')}
+      sub={t('dash.requestsSub')}
+      rows={loadFailed ? [] : referrals}
+      empty={loadFailed ? t('account.errorNetwork') : t('pro.none')}
+      query={query}
+      getKey={(r) => r.id}
+      getDate={(r) => r.createdAt}
+      getText={(r) => `${r.topic ?? ''} ${r.contactMethod} ${r.notes ?? ''} ${t(STATUS[r.status]?.key ?? 'pro.statusPending')}`}
+      action={action}
+      columns={[
+        { label: 'dash.colTopic', cell: (r) => <span className="font-semibold">{r.topic || t('pro.noTopic')}</span> },
+        { label: 'dash.colContact', cell: (r) => r.contactMethod, className: 'whitespace-nowrap' },
+        { label: 'dash.colDate', cell: (r) => date(r.createdAt), className: 'whitespace-nowrap text-muted' },
+        {
+          label: 'dash.colReply',
+          cell: (r) => (r.notes ? <span className="line-clamp-2 max-w-[32ch]">{r.notes}</span> : <span className="text-muted">–</span>),
+        },
+        { label: 'dash.colStatus', cell: (r) => <StatusBadge status={r.status} />, className: 'text-center' },
+      ]}
+    />
+  )
+}
+
+function ChatsTable({ query }: { query: string }) {
+  const { t, lang } = useLanguage()
+  const { openChat } = useChatWidget()
+  const threads = chatStore.loadThreads()
+
+  return (
+    <TableCard
+      id="dash-chats"
+      title={t('dash.recentChats')}
+      sub={t('dash.chatsSub')}
+      rows={threads}
+      empty={t('dash.noChats')}
+      query={query}
+      getKey={(th) => th.id}
+      getDate={(th) => th.updatedAt}
+      getText={(th) => th.title}
+      action={
+        <button
+          type="button"
+          className="btn h-11 min-h-0 px-4 text-[0.88rem]"
+          onClick={openChat}
+        >
+          <Icon name="plus" size={16} /> {t('dash.openChat')}
+        </button>
+      }
+      columns={[
+        {
+          label: 'dash.colChat',
+          cell: (th) => (
+            <button type="button" onClick={openChat} className="inline-flex items-center gap-2.5 text-left font-semibold text-fg hover:text-brand">
+              <Icon name="chat" size={16} className="shrink-0 text-brand" /> <span className="line-clamp-1">{th.title}</span>
+            </button>
+          ),
+        },
+        { label: 'dash.colPosts', cell: (th) => th.messages.length, className: 'text-muted' },
+        { label: 'dash.colUpdated', cell: (th) => relativeDay(th.updatedAt, lang, t), className: 'whitespace-nowrap text-muted' },
+      ]}
+    />
+  )
+}
+
+function GroupCard({ space, joined }: { space: ApiCommunitySpace; joined: boolean }) {
+  const { t } = useLanguage()
+  return (
+    <Link
+      to={`/dashboard/community/${space.id}`}
+      className="flex h-full flex-col gap-3 rounded-2xl border border-line bg-surface p-5 text-fg no-underline transition-colors hover:border-brand/40"
+    >
+      <span className="flex items-center gap-3">
+        {space.imageUrl ? (
+          <img src={space.imageUrl} alt="" className="size-11 shrink-0 rounded-full object-cover" />
+        ) : (
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft font-display font-bold text-brand">{space.name.charAt(0)}</span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="leading-snug font-semibold">{space.name}</span>
+            {joined && (
+              <span className="dash-joined-badge inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.72rem] font-semibold">
+                <Icon name="check" size={12} /> {t('community.joined')}
+              </span>
+            )}
+          </span>
+          <span className="block text-[0.8rem] text-muted">
+            {fill(t('dash.posts'), { n: space._count.posts })}
+            {space.moderator?.alias ? ` · ${fill(t('dash.moderatedBy'), { name: space.moderator.alias })}` : ''}
+          </span>
+        </span>
+      </span>
+      <span className="line-clamp-2 text-[0.88rem] text-muted">{space.description}</span>
+      <span className="mt-auto inline-flex items-center gap-1.5 pt-1 text-[0.86rem] font-semibold text-brand">
+        {joined ? t('dash.open') : t('dash.joinGroup')} <Icon name="arrowRight" size={14} />
+      </span>
+    </Link>
+  )
+}
+
+/** Every group on the backend first; a switch at the top narrows it to the groups the person joined. */
+function GroupsTab({ data, query }: { data: MyGroupsData; query: string }) {
+  const { t } = useLanguage()
+  const [view, setView] = useState<'all' | 'joined'>('all')
+  const match = (s: ApiCommunitySpace) => !query.trim() || `${s.name} ${s.description}`.toLowerCase().includes(query.trim().toLowerCase())
+  const all = data.spaces ?? []
+  const joinedCount = all.filter((s) => data.joined.includes(s.id)).length
+  const shown = all.filter((s) => (view === 'all' || data.joined.includes(s.id)) && match(s))
+  const section = 'rounded-[24px] bg-surface p-7 shadow-[var(--shadow-soft)] max-sm:p-5'
+
+  if (data.failed) {
+    return (
+      <div className={`${section} flex flex-wrap items-center justify-between gap-3`} role="alert">
+        <p className="m-0 text-muted">{t('community.loadError')}</p>
+        <button type="button" className="btn btn-sm" onClick={data.retry}>
+          <Icon name="refresh" size={15} /> {t('dash.retry')}
+        </button>
+      </div>
+    )
+  }
+
+  const views: { id: 'all' | 'joined'; label: string; count: number | null }[] = [
+    { id: 'all', label: t('dash.allGroups'), count: data.spaces ? all.length : null },
+    { id: 'joined', label: t('dash.tabJoined'), count: data.spaces ? joinedCount : null },
+  ]
+
+  return (
+    <section className={section} aria-labelledby="dash-groups">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 id="dash-groups" className="m-0 font-display text-[1.3rem]">
+            {view === 'all' ? t('dash.allGroups') : t('dash.tabJoined')}
+          </h2>
+          <p className="mt-1 mb-0 text-[0.85rem] text-muted">{view === 'all' ? t('dash.allGroupsSub') : t('dash.groupsSub')}</p>
+        </div>
+        <div className="dash-segment inline-flex rounded-full p-1" role="tablist" aria-label={t('dash.navGroups')}>
+          {views.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              role="tab"
+              aria-selected={view === v.id}
+              className="dash-segment-btn inline-flex items-center gap-2 rounded-full px-4 py-2 text-[0.86rem] font-semibold"
+              onClick={() => setView(v.id)}
+            >
+              {v.label}
+              {v.count !== null && <span className="dash-segment-count rounded-full px-1.5 text-[0.75rem] tabular-nums">{v.count}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {data.spaces === null ? (
+        <div className="grid gap-3" aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="block h-20 animate-pulse rounded-2xl bg-surface-2" />
+          ))}
+        </div>
+      ) : shown.length > 0 ? (
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" role="tabpanel">
+          {shown.map((s) => (
+            <li key={s.id}>
+              <GroupCard space={s} joined={data.joined.includes(s.id)} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="m-0 rounded-2xl bg-surface-2 p-4 text-[0.9rem] text-muted">
+          {query.trim() ? t('dash.noMatch') : view === 'joined' ? t('dash.noGroupsYet') : t('dash.groupsEmptyAll')}
+        </p>
+      )}
+    </section>
+  )
+}
+
+/* ── Sidebar ───────────────────────────────────────────────────────────── */
+
+function ProfileMenu({ name, since, onProfile }: { name: string; since?: string | null; onProfile: () => void }) {
+  const { t } = useLanguage()
+  const { logout } = useAccount()
+  const [menu, setMenu] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!menu) return
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenu(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [menu])
+
+  return (
+    <div ref={menuRef} className="dash-profile-menu relative z-30">
+      <button
+        type="button"
+        aria-expanded={menu}
+        aria-label={t('dash.accountMenu')}
+        onClick={() => setMenu((m) => !m)}
+        className="dash-profile-trigger flex min-h-14 items-center gap-3 rounded-xl px-2.5 py-1.5 text-left transition-colors duration-200"
+      >
+        <span className="dash-profile-avatar grid size-12 shrink-0 place-items-center rounded-full font-display text-[1rem] font-bold uppercase">
+          {name.charAt(0) || '?'}
+        </span>
+        <span className="dash-profile-details hidden min-w-0 max-w-40 lg:block">
+          <span className="block truncate text-[0.9rem] font-semibold text-fg">{name}</span>
+          {since && <span className="block truncate text-[0.76rem] text-muted">{`${t('account.memberSince')} ${since}`}</span>}
+        </span>
+        <Icon name="chevronRight" size={15} className={`shrink-0 text-muted transition-transform ${menu ? '-rotate-90' : 'rotate-90'}`} />
+      </button>
+      {menu && (
+        <div className="absolute top-[calc(100%+8px)] right-0 z-50 w-60 rounded-[16px] border border-line bg-surface p-1.5 shadow-[var(--shadow-soft)]">
+          <div className="mb-1 border-b border-line px-3 py-2 lg:hidden">
+            <p className="m-0 truncate text-[0.88rem] font-semibold">{name}</p>
+            {since && <p className="m-0 truncate text-[0.72rem] text-muted">{`${t('account.memberSince')} ${since}`}</p>}
+          </div>
+          <Link to="/" className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[0.88rem] text-fg no-underline hover:bg-brand-soft hover:text-brand" onClick={() => setMenu(false)}>
+            <Icon name="home" size={17} /> {t('dash.backToSite')}
+          </Link>
+          <button type="button" onClick={() => { setMenu(false); onProfile() }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[0.88rem] text-fg hover:bg-brand-soft hover:text-brand">
+            <Icon name="user" size={17} /> {t('account.profileTitle')}
+          </button>
+          <button type="button" onClick={logout} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[0.88rem] text-brand hover:bg-brand-soft">
+            <Icon name="arrowLeft" size={17} /> {t('account.logout')}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const OPEN_KEY = 'intyoza.dashboard.openMenus'
+
+type SubItem = { key: string; label: string; to: string; current: boolean }
+
+/** Sub-items hanging from a sidebar entry along a thin guide line; the open one is highlighted. */
+function SubMenu({ id, label, items, onClose }: { id: string; label: string; items: SubItem[]; onClose: () => void }) {
+  return (
+    <ul id={id} className="dash-rail-groups mt-1.5 mb-2 grid grid-cols-[minmax(0,1fr)] gap-1" aria-label={label}>
+      {items.map((item) => (
+        <li key={item.key}>
+          <Link
+            to={item.to}
+            onClick={onClose}
+            aria-current={item.current ? 'page' : undefined}
+            title={item.label}
+            className="dash-rail-group flex min-h-10 items-center gap-2 rounded-xl px-3 py-2 text-[0.86rem] leading-snug no-underline"
+          >
+            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            {item.current && <Icon name="chevronRight" size={15} className="shrink-0" />}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * A dark green panel at the page's left edge. The open page is a light tab cut into the panel's
+ * right side, joined to the page by two curved corners (see .dash-rail-link in global.css).
+ * My groups lists the joined groups and Myths & facts its three parts; each list folds away.
+ */
+function Sidebar({
+  tab,
+  goTo,
+  open,
+  onClose,
+  groups,
+}: {
+  tab: Tab
+  goTo: (tab: Tab) => void
+  open: boolean
+  onClose: () => void
+  /** Joined groups, listed under "My groups" to go straight to one. */
+  groups: { id: string; name: string }[]
+}) {
+  const { t } = useLanguage()
+  const { pathname } = useLocation()
+  const { logout } = useAccount()
+  // Which nested lists are open; remembered with the other preferences.
+  const [menus, setMenus] = useState<Partial<Record<Tab, boolean>>>(() => preferenceStorage.get<Partial<Record<Tab, boolean>>>(OPEN_KEY) ?? {})
+  const isOpen = (id: Tab) => menus[id] ?? true
+  const toggle = (id: Tab) => {
+    setMenus((m) => {
+      const next = { ...m, [id]: !(m[id] ?? true) }
+      preferenceStorage.set(OPEN_KEY, next)
+      return next
+    })
+  }
+
+  const subItems: Partial<Record<Tab, SubItem[]>> = {
+    groups: groups.map((g) => ({ key: g.id, label: g.name, to: `/dashboard/community/${g.id}`, current: pathname === `/dashboard/community/${g.id}` })),
+  }
+
+  return (
+    <>
+      {open && <button type="button" className="fixed inset-0 z-40 bg-scrim lg:hidden" aria-label={t('nav.closeMenu')} onClick={onClose} />}
+      <div
+        className={`dash-rail-wrap fixed inset-y-0 left-0 z-50 flex w-[260px] transition-transform duration-300 lg:sticky lg:top-0 lg:h-svh lg:translate-x-0 ${
+          open ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <aside className="dash-rail flex w-full flex-col py-8" aria-label={t('account.myDashboard')}>
+          <div className="mb-10 flex items-center justify-between gap-2 px-6">
+            <Link to="/" aria-label={t('brand.home')} className="block">
+              <span aria-hidden="true" className="dash-rail-logo block h-[38px] w-[164px]" style={{ maskImage: `url(${logo})`, WebkitMaskImage: `url(${logo})` }} />
+            </Link>
+            <button type="button" className="dash-rail-close grid size-8 cursor-pointer place-items-center rounded-full border-0 lg:hidden" aria-label={t('nav.closeMenu')} onClick={onClose}>
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+
+          <nav aria-label={t('account.myDashboard')}>
+            <ul className="grid gap-1.5 pl-4">
+              {TABS.map((x) => {
+                const items = subItems[x.id] ?? []
+                const foldable = items.length > 0
+                const listId = `dash-rail-${x.id}`
+                return (
+                  <li key={x.id} className="relative">
+                    <button
+                      type="button"
+                      aria-current={tab === x.id ? 'page' : undefined}
+                      onClick={() => goTo(x.id)}
+                      className="dash-rail-link relative flex min-h-12 w-full cursor-pointer items-center gap-3.5 border-0 py-2.5 pr-4 pl-4 text-left text-[0.9rem] leading-snug"
+                    >
+                      <Icon name={x.icon} size={18} className="shrink-0" />
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t(x.key)}</span>
+                      {foldable && <span className="w-7 shrink-0" aria-hidden="true" />}
+                    </button>
+                    {foldable && (
+                      <button
+                        type="button"
+                        className="dash-rail-fold absolute top-2 right-3 grid size-8 cursor-pointer place-items-center rounded-full border-0"
+                        aria-expanded={isOpen(x.id)}
+                        aria-controls={listId}
+                        aria-label={`${t(isOpen(x.id) ? 'dash.hideList' : 'dash.showList')}: ${t(x.key)}`}
+                        title={t(isOpen(x.id) ? 'dash.hideList' : 'dash.showList')}
+                        data-current={tab === x.id || undefined}
+                        onClick={() => toggle(x.id)}
+                      >
+                        <Icon name="chevronRight" size={16} className={`transition-transform duration-200 ${isOpen(x.id) ? '-rotate-90' : 'rotate-90'}`} />
+                      </button>
+                    )}
+                    {foldable && isOpen(x.id) && <SubMenu id={listId} label={t(x.key)} items={items} onClose={onClose} />}
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
+
+          <div className="mt-auto px-4 pt-6">
+            <div className="dash-rail-settings mb-3 flex items-center justify-between gap-2 rounded-2xl p-2 lg:hidden">
+              <LanguageSwitch />
+              <ThemeToggle className="dash-rail-theme grid size-10 place-items-center rounded-xl" />
+            </div>
+            <button type="button" className="dash-rail-help mb-3 flex w-full cursor-pointer items-center gap-3 rounded-2xl border-0 p-3.5 text-left" onClick={() => goTo('help')}>
+              <span className="grid size-9 shrink-0 place-items-center rounded-full">
+                <Icon name="phone" size={16} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[0.84rem] leading-snug font-semibold">{t('dash.promoTitle')}</span>
+                <span className="dash-rail-muted block text-[0.74rem] leading-snug">{t('pro.submit')}</span>
+              </span>
+            </button>
+            <button type="button" className="dash-rail-logout flex h-12 w-full cursor-pointer items-center gap-3.5 rounded-xl border-0 px-4 text-left text-[0.9rem]" onClick={logout}>
+              <Icon name="logout" size={18} className="shrink-0" />
+              {t('account.logout')}
+            </button>
+          </div>
+        </aside>
+      </div>
+    </>
+  )
+}
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+
+/** /dashboard: the logged-in person's own space, as a full-screen app with a sidebar. */
+export function DashboardPage() {
+  const { account } = useAccount()
+  if (account?.mode !== 'account') return <Navigate to="/login?next=/dashboard" replace />
+  return (
+    <ChatWidgetProvider>
+      <Dashboard />
+      <ChatWidget />
+    </ChatWidgetProvider>
+  )
+}
+
+function Dashboard() {
+  const { t, lang } = useLanguage()
+  const { account, user } = useAccount()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const learningRoute = location.pathname.startsWith('/dashboard/learn')
+  const communityRoute = location.pathname.startsWith('/dashboard/community')
+  const tab: Tab = learningRoute ? 'learning' : communityRoute ? 'groups' : TABS.some((x) => x.id === params.get('tab')) ? (params.get('tab') as Tab) : 'overview'
+  const data = useDashboardData(lang)
+  const referrals = data.referrals.data
+  const loadFailed = data.referrals.failed
+  const [query, setQuery] = useState('')
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  // The mobile sidebar is a slide-over; reset it when the desktop rail takes over.
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)')
+    const onBreakpointChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setMenuOpen(false)
+    }
+    desktop.addEventListener('change', onBreakpointChange)
+    return () => desktop.removeEventListener('change', onBreakpointChange)
+  }, [])
+
+  const accountUser = account?.mode === 'account' ? account.user : null
+  const myGroups = useMyGroups(user?.id ?? accountUser?.id ?? '')
+  const threads = chatStore.loadThreads()
+
+  const goTo = (next: Tab) => {
+    if (location.pathname !== '/dashboard') {
+      navigate(next === 'overview' ? '/dashboard' : `/dashboard?tab=${next}`, { replace: true })
+    } else {
+      setParams(next === 'overview' ? {} : { tab: next }, { replace: true })
+    }
+    setMenuOpen(false)
+    scrollToY(0)
+  }
+
+  const name = displayName(user ?? accountUser!)
+  const since = user ? formatDate(user.createdAt, lang, 'month') : null
+  const joinedSpaces = myGroups.spaces?.filter((s) => myGroups.joined.includes(s.id)) ?? []
+  const groups = { count: myGroups.spaces ? joinedSpaces.length : myGroups.joined.length, names: joinedSpaces.map((s) => s.name) }
+  const openNotice = (target: NotificationTarget) => ('tab' in target ? goTo(target.tab) : navigate(target.path))
+  const setReferrals = data.referrals.set
+
+  return (
+    <div className="dash-page flex min-h-svh">
+      <a href="#dash-main" className="absolute top-2 -left-[9999px] z-[100] rounded-lg bg-brand px-3.5 py-2 text-on-brand focus:left-2">
+        {t('common.skip')}
+      </a>
+      <Sidebar tab={tab} goTo={goTo} open={menuOpen} onClose={() => setMenuOpen(false)} groups={joinedSpaces.map((s) => ({ id: s.id, name: s.name }))} />
+
+      <main id="dash-main" className="mx-auto w-full max-w-[1600px] min-w-0 flex-1 py-8 pl-[clamp(24px,2.8vw,40px)] pr-[clamp(24px,3.9vw,56px)] max-sm:py-5">
+        <header className="dash-header sticky top-0 z-40 -mt-8 mb-8 flex flex-wrap items-center gap-3 py-3.5 max-sm:-mt-5">
+          {/* Below laptop width the sidebar slides in from this button. */}
+          <button type="button" className="dash-menu-toggle inline-flex h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 text-[0.9rem] lg:hidden" aria-label={t('nav.openMenu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
+            <Icon name="menu" size={20} />
+            <span className="max-sm:hidden">{t('nav.menu')}</span>
+          </button>
+          <h1 className="dash-title m-0 mr-2 min-w-0 flex-1 truncate font-display text-[1.25rem] leading-tight font-bold lg:flex-none">{t(TABS.find((x) => x.id === tab)?.key ?? 'account.myDashboard')}</h1>
+          <label className="dash-search-control relative block max-md:order-last max-md:basis-full">
+            <span className="sr-only">{t('dash.search')}</span>
+            <Icon name="search" size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('dash.search')}
+              className="h-11 w-[220px] rounded-xl border border-line bg-surface pr-3 pl-11 text-[0.88rem] text-fg outline-none transition-shadow focus:shadow-[0_0_0_3px_var(--brand-soft)] max-md:w-full"
+            />
+          </label>
+          <span className="hidden flex-1 lg:block" aria-hidden="true" />
+          <div className="hidden items-center gap-3 lg:flex">
+            <LanguageSwitch />
+            <ThemeToggle className="icon-btn header-control-toggle size-11" />
+          </div>
+          <NotificationBell key={(user ?? accountUser)?.id} user={user ?? accountUser} data={data} onOpen={openNotice} />
+          <ProfileMenu name={name} since={since} onProfile={() => goTo('profile')} />
+        </header>
+
+        {/* minmax(0, 1fr): wide tables scroll inside their card instead of stretching the page. */}
+        <div key={tab} data-dashboard-tab={tab} className="page-enter grid grid-cols-[minmax(0,1fr)] gap-6">
+          {tab === 'overview' && (
+            <>
+              <StatsCard threads={threads.length} groups={groups} referrals={referrals} data={data} />
+              <RequestsTable referrals={referrals} loadFailed={loadFailed} query={query} />
+            </>
+          )}
+          {tab === 'chats' && <ChatsTable query={query} />}
+          {tab === 'learning' &&
+            (learningRoute ? (
+              <Routes>
+                <Route path="learn/course/:categoryId" element={<CourseOverview data={data} />} />
+                <Route path="learn/:articleId" element={<ArticleReader data={data} />} />
+                <Route path="*" element={<Navigate to="/dashboard?tab=learning" replace />} />
+              </Routes>
+            ) : (
+              <LearningOverview data={data} query={query} />
+            ))}
+          {tab === 'myths' && <MythsTab data={data} query={query} />}
+          {tab === 'groups' && (communityRoute ? (
+            <Routes>
+              <Route path="community" element={<Navigate to="/dashboard?tab=groups" replace />} />
+              <Route path="community/:id" element={<CommunityGroupPage dashboardMode />} />
+            </Routes>
+          ) : (
+            <GroupsTab data={myGroups} query={query} />
+          ))}
+          {tab === 'help' && (
+            <>
+              <RequestForm setReferrals={setReferrals} />
+              <RequestsTable referrals={referrals} loadFailed={loadFailed} query={query} />
+            </>
+          )}
           {tab === 'profile' &&
             (user ? (
-              <ProfileForm key={user.id} user={user} />
+              <ProfilePage key={user.id} user={user} />
             ) : (
-              <div className="card grid place-items-center p-10">
+              <div className="grid place-items-center rounded-[24px] bg-surface p-10">
                 <span className="spinner size-8" aria-label={t('community.loading')} />
               </div>
             ))}
-          {tab === 'help' && (
-            <Professionals referrals={referrals} loadFailed={loadFailed} setReferrals={(update) => setReferralList((r) => update(r))} />
-          )}
         </div>
-      </div>
+      </main>
     </div>
   )
 }

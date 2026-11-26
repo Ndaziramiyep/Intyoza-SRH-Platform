@@ -371,3 +371,149 @@ export const STARTER_COURSES: Record<AgeGroup, string> = {
   '15-19': 'choosing-a-method',
   '20-24': 'how-stis-and-hiv-spread',
 }
+
+/** How hard a course is, shown as a tag on the course card and page. */
+export type CourseLevel = 'beginner' | 'intermediate' | 'advanced'
+
+/** A part of a course: a title and how many of the course's lessons (quizzes left out, in order) it holds. */
+export type CourseModule = { title: Localized; lessons: number }
+
+/**
+ * How each sample course is laid out: its level, and its lessons grouped into modules. The course's
+ * quizzes are not in a module: they come after the last module. Kinyarwanda titles should be checked.
+ */
+export const COURSE_PLANS: Record<string, { level: CourseLevel; modules: CourseModule[] }> = {
+  'your-first-period': {
+    level: 'beginner',
+    modules: [
+      { title: { en: 'How your cycle works', rw: 'Uko imihango ikora' }, lessons: 2 },
+      { title: { en: 'Living with your period', rw: 'Kubana n’imihango' }, lessons: 2 },
+    ],
+  },
+  'puberty-changes-girls': {
+    level: 'beginner',
+    modules: [
+      { title: { en: 'What changes', rw: 'Ibihinduka' }, lessons: 1 },
+      { title: { en: 'Looking after yourself', rw: 'Kwiyitaho' }, lessons: 2 },
+    ],
+  },
+  'puberty-changes-boys': {
+    level: 'beginner',
+    modules: [
+      { title: { en: 'What changes', rw: 'Ibihinduka' }, lessons: 2 },
+      { title: { en: 'Questions and myths', rw: 'Ibibazo n’ibihuha' }, lessons: 2 },
+    ],
+  },
+  'what-family-planning-is': {
+    level: 'beginner',
+    modules: [
+      { title: { en: 'The basics', rw: 'Iby’ibanze' }, lessons: 2 },
+      { title: { en: 'Hear from a nurse', rw: 'Umva umuforomo' }, lessons: 1 },
+    ],
+  },
+  'choosing-a-method': {
+    level: 'intermediate',
+    modules: [
+      { title: { en: 'The methods', rw: 'Uburyo buhari' }, lessons: 2 },
+      { title: { en: 'Myths and questions', rw: 'Ibihuha n’ibibazo' }, lessons: 2 },
+    ],
+  },
+  'condoms-and-emergency-pill': {
+    level: 'intermediate',
+    modules: [
+      { title: { en: 'Condoms', rw: 'Agakingirizo' }, lessons: 1 },
+      { title: { en: 'The emergency pill', rw: 'Ikinini cyo kwirinda gusama cyihutirwa' }, lessons: 2 },
+    ],
+  },
+  'how-pregnancy-happens': {
+    level: 'beginner',
+    modules: [
+      { title: { en: 'How it starts', rw: 'Uko bitangira' }, lessons: 2 },
+      { title: { en: 'Myths and facts', rw: 'Ibihuha n’ukuri' }, lessons: 1 },
+    ],
+  },
+  'pregnant-what-next': {
+    level: 'intermediate',
+    modules: [
+      { title: { en: 'Knowing for sure', rw: 'Kumenya neza' }, lessons: 1 },
+      { title: { en: 'Your options and support', rw: 'Amahitamo yawe n’ubufasha' }, lessons: 2 },
+    ],
+  },
+  'caring-for-yourself-and-baby': {
+    level: 'advanced',
+    modules: [
+      { title: { en: 'During pregnancy', rw: 'Mu gihe utwite' }, lessons: 1 },
+      { title: { en: 'After birth', rw: 'Nyuma yo kubyara' }, lessons: 2 },
+    ],
+  },
+  'how-stis-and-hiv-spread': {
+    level: 'beginner',
+    modules: [
+      { title: { en: 'The facts', rw: 'Ukuri' }, lessons: 2 },
+      { title: { en: 'Myths and facts', rw: 'Ibihuha n’ukuri' }, lessons: 1 },
+    ],
+  },
+  'testing-and-treatment': {
+    level: 'intermediate',
+    modules: [
+      { title: { en: 'Getting tested', rw: 'Kwipimisha' }, lessons: 2 },
+      { title: { en: 'Treatment', rw: 'Kuvurwa' }, lessons: 1 },
+    ],
+  },
+  'prep-and-pep': {
+    level: 'advanced',
+    modules: [
+      { title: { en: 'Medicines that prevent HIV', rw: 'Imiti irinda SIDA' }, lessons: 2 },
+      { title: { en: 'Where to get them', rw: 'Aho wayibona' }, lessons: 1 },
+    ],
+  },
+  'consent': {
+    level: 'beginner',
+    modules: [
+      { title: { en: 'What consent means', rw: 'Icyo ubwumvikane bisobanura' }, lessons: 2 },
+      { title: { en: 'Real stories', rw: 'Inkuru z’ukuri' }, lessons: 1 },
+    ],
+  },
+  'healthy-and-unhealthy-relationships': {
+    level: 'intermediate',
+    modules: [
+      { title: { en: 'Healthy or not', rw: 'Imibanire myiza cyangwa mibi' }, lessons: 2 },
+      { title: { en: 'Myth or fact', rw: 'Igihuha cyangwa ukuri' }, lessons: 1 },
+    ],
+  },
+  'saying-no-to-pressure': {
+    level: 'intermediate',
+    modules: [
+      { title: { en: 'Understanding pressure', rw: 'Gusobanukirwa igitutu' }, lessons: 1 },
+      { title: { en: 'Saying no', rw: 'Kuvuga oya' }, lessons: 2 },
+    ],
+  },
+  'stress-and-sadness': {
+    level: 'beginner',
+    modules: [
+      { title: { en: 'Stress', rw: 'Umunaniro' }, lessons: 2 },
+      { title: { en: 'When sadness stays', rw: 'Iyo agahinda kadashira' }, lessons: 1 },
+    ],
+  },
+  'getting-support': {
+    level: 'beginner',
+    modules: [
+      { title: { en: 'Who to talk to', rw: 'Uwo wabwira' }, lessons: 2 },
+      { title: { en: 'Where to get help', rw: 'Aho wabona ubufasha' }, lessons: 1 },
+    ],
+  },
+  'violence-and-abuse': {
+    level: 'intermediate',
+    modules: [
+      { title: { en: 'Recognising abuse', rw: 'Kumenya ihohoterwa' }, lessons: 2 },
+      { title: { en: 'Getting help', rw: 'Kubona ubufasha' }, lessons: 1 },
+    ],
+  },
+  'help-numbers-and-isange': {
+    level: 'beginner',
+    modules: [
+      { title: { en: 'Help numbers', rw: 'Imirongo y’ubufasha' }, lessons: 1 },
+      { title: { en: 'Isange One Stop Centres', rw: 'Isange One Stop Centres' }, lessons: 2 },
+    ],
+  },
+}

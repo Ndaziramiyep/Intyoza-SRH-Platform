@@ -16,7 +16,36 @@ Rwanda_FP_ASRH_Strategic_Plan_2018-2024.pdf               Ministry of Health: Na
 WHO_Medical_Eligibility_Criteria_Contraception_2025.pdf   WHO: Medical eligibility criteria for contraceptive use, sixth edition, 2025
 WHO_STI_Management_Guidelines_2021.pdf                    WHO: Guidelines for the management of symptomatic sexually transmitted infections, 2021
 WHO_Adolescent_Mental_Health_Guidelines_2020.pdf          WHO: Guidelines on mental health promotive and preventive interventions for adolescents: helping adolescents thrive, 2020
+Life_Skills_CSE_Booklet_Urukundo_Board_Game_English.txt   Publisher not stated: Life Skills information booklet on comprehensive sexuality education (complements the URUKUNDO Life Skills board game)
+Life_Skills_Board_Game_SRH_Booklet_Kinyarwanda.txt        Publisher not stated: LIFE SKILLS: agatabo ku buzima bw'imyororokere kifashishwa mu mukino LIFE SKILLS Board Game (icyiciro rusange)
+SRHR_Questions_Reviewed.txt                               Publisher not stated: SRHR questions with reviewed answers and explanations
+Rwanda_Youth_Behavioral_Surveillance_Survey_15-24_2009.txt  Ministry of Health: Behavioral Surveillance Survey among youth aged 15-24 years, Rwanda 2009 (survey report, December 2010), 2010
+MoH_Maternal_Child_Health_Handbook_Kinyarwanda.txt        Ministry of Health: Agatabo k'ubuzima bw'umubyeyi n'ubw'umwana: ibisobanuro rusange
+MoH_Rwanda_HIV_National_Strategic_Plan_2027-2030.txt      Ministry of Health: Rwanda HIV National Strategic Plan 2027-2030, 2026
+Imbuto_iAccelerator_ASRH_HIV_Youth_Lessons.txt            Imbuto Foundation: Innovative approaches to provide comprehensive ASRH information and HIV services to youth: lessons from the iAccelerator project in Rwanda
+Imbuto_Free_to_Shine_Children_HIV.txt                     Imbuto Foundation: Contribution of the Free to Shine campaign to ending HIV and AIDS among children in Rwanda
+Rwanda_National_FP_Guidelines_Standards_2022.pdf          Ministry of Health / RBC: National Family Planning Guidelines and Standards, 2022
+Rwanda_Viral_Hepatitis_STI_Guidelines_2024.pdf            Ministry of Health / RBC: National Guidelines for Management of Viral Hepatitis B, C and STIs, 2024
+Rwanda_Antenatal_Care_Guideline_2021.pdf                  Ministry of Health / RBC: National Antenatal Care Guideline, 2021
+Rwanda_Law_Offences_and_Penalties_2019.pdf                MINIJUST: Law determining offences and penalties in general, 2019
+IRH_My_Changing_Body_Kinyarwanda_2011.pdf                 IRH Georgetown / FHI: Imihindukire y'umubiri wanjye (My Changing Body), Kinyarwanda, 2011
+UNFPA_Rwanda_CSE_Booklet_1.pdf                            UNFPA Rwanda: Comprehensive sexuality education booklet 1
+Rwanda_DHS_2019-20_Final_Report.pdf                       NISR / Ministry of Health / ICF: Rwanda Demographic and Health Survey 2019-20
+UNICEF_Rwanda_Adolescent_Mental_Health_Landscape.pdf      UNICEF Rwanda: Adolescent mental health landscape assessment
+MIGEPROF_GBV_Victims_Community_Reintegration_Guidelines.pdf  MIGEPROF: Guidelines for community reintegration of GBV victims
 
-The PDFs are not in git (too large). Get them from the Kaggle dataset (Intyoza.zip, documents/), or from the "link" in SOURCES.json.
+The PDFs are not in git (too large). Entries with a "url" are downloaded by get_documents.py (Kaggle, Internet On);
+the others come from the Kaggle dataset (Intyoza.zip, documents/) or by hand from their "link".
 To add a document: put the file here, add an entry to SOURCES.json (file, title, publisher, year, note, url or link),
 then rebuild the document index (4_Train_Answer_Model_Colab.ipynb step 3, or get_documents.prepare()).
+
+Still to get (no download link; ask the publisher or a partner for the file):
+- RBC: Inyoborabiganiro ku buzima bw'imyororokere mu rubyiruko rutari mu mashuri (2020), Kinyarwanda
+- RBC: Imfashanyigisho ku buzima bw'imyororokere (2016 and FVA Ministries 2021), Kinyarwanda
+- RBC: Iby'ingenzi umuntu ufata imiti igabanya ubukana bwa virusi itera SIDA agomba kumenya (2022), Kinyarwanda
+- RBC: Akamaro k'imiti igabanya ubukana bwa virusi itera SIDA (2022), Kinyarwanda
+- RBC / Isange: Standard operating procedures for Isange One Stop Centres
+- RBC: HIV self-testing guidance (where to buy kits, how to use them, what to do after)
+- WHO: Consolidated guideline on self-care interventions for health: SRHR (2019): https://fctc.who.int/resources/publications/i/item/WHO-RHR-19-14
+- MINEDUC / RBC: menstrual hygiene guidance for schools
+- RBC: alcohol and drugs prevention material for youth (Kinyarwanda)

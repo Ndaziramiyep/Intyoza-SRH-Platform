@@ -1,8 +1,9 @@
+import { PageHero } from '../../components/PageHero'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
-import { Spot } from '../../components/Illustrations'
 import { useLanguage } from '../../i18n/context'
+import type { TKey } from '@intyoza/shared/i18n/translations'
 import { chatStore } from '../../lib/chat/chatStore'
 import type { ServiceNeed } from '@intyoza/shared/chat/types'
 import type { ServiceId } from '@intyoza/shared/services/types'
@@ -17,7 +18,6 @@ import {
   serviceKey,
 } from '@intyoza/shared/services/utils'
 import { FacilityCard } from './FacilityCard'
-import { HotlinesCard } from './HotlinesCard'
 import { useFacilities } from './useFacilities'
 
 const ALL_SERVICES: ServiceId[] = [
@@ -31,8 +31,16 @@ const ALL_SERVICES: ServiceId[] = [
   'gbv',
   'counseling',
 ]
+const INITIAL_RESULT_COUNT = 3
 type Coords = { lat: number; lng: number }
 type LocStatus = 'idle' | 'locating' | 'ok' | 'denied'
+type FacilityCategory = 'all' | 'hospital' | 'clinic' | 'pharmacy'
+const FACILITY_CATEGORIES: { id: FacilityCategory; label: TKey }[] = [
+  { id: 'all', label: 'services.categoryAll' },
+  { id: 'hospital', label: 'services.categoryHospital' },
+  { id: 'clinic', label: 'services.categoryClinic' },
+  { id: 'pharmacy', label: 'services.categoryPharmacy' },
+]
 
 export function ServicesPage() {
   const { t } = useLanguage()
@@ -48,10 +56,12 @@ export function ServicesPage() {
   )
 
   const [query, setQuery] = useState('')
+  const [category, setCategory] = useState<FacilityCategory>('all')
   const [district, setDistrict] = useState('')
   const [freeOnly, setFreeOnly] = useState(false)
   const [youthOnly, setYouthOnly] = useState(false)
   const [openNow, setOpenNow] = useState(false)
+  const [expandedResultsFor, setExpandedResultsFor] = useState<string | null>(null)
   const [coords, setCoords] = useState<Coords | null>(null)
   const [locStatus, setLocStatus] = useState<LocStatus>('idle')
 
@@ -60,6 +70,12 @@ export function ServicesPage() {
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
     return facilities
+      .filter((f) =>
+        category === 'all' ||
+        (category === 'hospital' && f.type === 'hospital') ||
+        (category === 'clinic' && f.type === 'clinic') ||
+        (category === 'pharmacy' && f.name.toLowerCase().includes('pharmacy')),
+      )
       .filter((f) => !district || f.district === district)
       .filter((f) => !q || `${f.name} ${f.sector} ${f.district} ${f.address}`.toLowerCase().includes(q))
       .filter((f) => selected.length === 0 || f.services.some((s) => selected.includes(s.id)))
@@ -68,7 +84,11 @@ export function ServicesPage() {
       .filter((f) => !openNow || isOpenNow(f))
       .map((f) => ({ facility: f, distance: coords ? distanceKm(coords, f) : undefined }))
       .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))
-  }, [facilities, district, query, selected, freeOnly, youthOnly, openNow, coords])
+  }, [facilities, category, district, query, selected, freeOnly, youthOnly, openNow, coords])
+
+  const resultFilterKey = JSON.stringify([category, district, query, selected, freeOnly, youthOnly, openNow, coords])
+  const showAllResults = expandedResultsFor === resultFilterKey
+  const displayedResults = showAllResults ? results : results.slice(0, INITIAL_RESULT_COUNT)
 
   const toggleService = (id: ServiceId) =>
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
@@ -99,11 +119,9 @@ export function ServicesPage() {
   }
 
   return (
-    <div className="container">
-      <header className="page-head flex items-center justify-between gap-6">
-        <h1 className="m-0">{t('feature.services.title')}</h1>
-        <Spot name="services" className="size-20 shrink-0 max-sm:size-14" />
-      </header>
+    <>
+      <PageHero className="centered-page-hero page-hero-compact" eyebrow={t('nav.services')} title={t('feature.services.title')} lede={t('land.fServicesText')} spot="services" />
+      <div className="container service-directory-page pt-6 pb-12 max-sm:pt-5 max-[700px]:pb-24">
 
       {isSample && (
         <div className="notice notice-warn mb-4">
@@ -113,9 +131,9 @@ export function ServicesPage() {
       )}
 
       {suggestion === 'ask' && (
-        <div className="card mb-4 flex flex-wrap items-center justify-between gap-4 border-transparent bg-brand-soft [&_p]:m-0">
-          <div>
-            <h3 className="mb-1 flex items-center gap-2">
+        <div className="service-suggestion mb-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-brand-soft px-5 py-4 [&_p]:m-0">
+          <div className="min-w-0 flex-1">
+            <h3 className="mb-1 flex items-center gap-2 text-base">
               <Icon name="chat" size={18} /> {t('services.suggestTitle')}
             </h3>
             <p className="text-muted">{t('services.suggestText')}</p>
@@ -143,24 +161,34 @@ export function ServicesPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-[300px_1fr] items-start gap-5 max-[900px]:grid-cols-1">
+      <div className="grid grid-cols-1 items-start gap-5">
         <aside
-          className="card sticky top-[84px] flex flex-col gap-4 max-[900px]:static [&>p]:-mt-2 [&>p]:mb-0"
-          aria-label="Filters"
+          className="service-search-panel grid grid-cols-1 items-end gap-4 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-12"
+          aria-label={t('common.filters')}
         >
+          <div className="service-category-tabs flex w-full flex-wrap gap-2 sm:col-span-2 lg:col-span-12" role="group" aria-label={t('services.placeType')}>
+            {FACILITY_CATEGORIES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={category === item.id}
+                className="rounded-full border border-line bg-bg px-4 py-2 text-sm font-semibold text-muted transition-colors hover:border-brand hover:text-brand aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-on-brand"
+                onClick={() => setCategory(item.id)}
+              >
+                {t(item.label)}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
-            className="btn btn-primary w-full"
+            className="btn btn-primary min-h-12 w-full sm:col-span-1 lg:col-span-3 lg:col-start-10 lg:row-start-2"
             onClick={locate}
             disabled={locStatus === 'locating'}
           >
             <Icon name="navigation" size={18} />
             {locStatus === 'locating' ? t('services.locating') : coords ? t('services.updateLocation') : t('services.useLocation')}
           </button>
-          {locStatus === 'denied' && <p className="text-[0.85rem] text-muted">{t('services.locationDenied')}</p>}
-          {locStatus === 'ok' && <p className="text-[0.85rem] text-muted">{t('services.locationPrivate')}</p>}
-
-          <div>
+          <div className="sm:col-span-1 lg:col-span-6 lg:col-start-1 lg:row-start-2">
             <label className="label" htmlFor="svc-search">
               {t('common.search')}
             </label>
@@ -174,7 +202,7 @@ export function ServicesPage() {
             />
           </div>
 
-          <div>
+          <div className="sm:col-span-1 lg:col-span-3 lg:col-start-7 lg:row-start-2">
             <label className="label" htmlFor="svc-district">
               {t('services.district')}
             </label>
@@ -186,24 +214,31 @@ export function ServicesPage() {
             </select>
           </div>
 
-          <fieldset className="[&_.chip]:min-h-8 [&_.chip]:px-3 [&_.chip]:py-1 [&_.chip]:text-[0.83rem]">
-            <legend className="label">{t('services.whatYouNeed')}</legend>
-            <div className="chip-row">
+          <details className="rounded-xl border border-line bg-bg p-3 sm:col-span-2 lg:col-span-5">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+              <span>{t('services.whatYouNeed')}</span>
+              <span className="flex items-center gap-2 text-muted">
+                {selected.length > 0 && <span className="badge px-2 py-0">{selected.length}</span>}
+                <Icon name="chevronRight" size={16} className="rotate-90" />
+              </span>
+            </summary>
+            <div className="mt-3 flex max-h-64 flex-col gap-1 overflow-y-auto border-t border-line pt-2">
               {ALL_SERVICES.map((id) => (
                 <button
                   key={id}
                   type="button"
-                  className="chip"
+                  className="flex min-h-10 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-[0.88rem] transition-colors hover:bg-surface-2 aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-brand"
                   aria-pressed={selected.includes(id)}
                   onClick={() => toggleService(id)}
                 >
                   {t(serviceKey(id))}
+                  {selected.includes(id) && <Icon name="check" size={16} />}
                 </button>
               ))}
             </div>
-          </fieldset>
+          </details>
 
-          <fieldset className="flex flex-col gap-2">
+          <fieldset className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl bg-bg px-3 py-3 sm:col-span-2 lg:col-span-7">
             <legend className="sr-only">{t('services.options')}</legend>
             <label className="check">
               <input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} />
@@ -218,13 +253,30 @@ export function ServicesPage() {
               {t('services.openNow')}
             </label>
           </fieldset>
+
+          {(locStatus === 'denied' || locStatus === 'ok') && (
+            <p className="m-0 text-[0.85rem] text-muted sm:col-span-2 lg:col-span-4">
+              {locStatus === 'denied' ? t('services.locationDenied') : t('services.locationPrivate')}
+            </p>
+          )}
         </aside>
 
         <div className="flex flex-col gap-4">
-          <p className="m-0 text-[0.85rem] text-muted" aria-live="polite">
-            {loading ? t('services.loading') : `${results.length} ${t('services.found')}`}
-            {coords && ` · ${t('services.sortedByDistance')}`}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3" aria-live="polite">
+            <p className="m-0 text-[0.95rem] font-semibold text-fg">
+              {loading ? t('services.loading') : `${results.length} ${t(results.length === 1 ? 'services.foundOne' : 'services.found')}`}
+              {coords && <span className="font-normal text-muted"> · {t('services.sortedByDistance')}</span>}
+            </p>
+            {results.length > INITIAL_RESULT_COUNT && (
+              <button
+                type="button"
+                className="btn btn-ghost min-h-10 px-4"
+                onClick={() => setExpandedResultsFor(showAllResults ? null : resultFilterKey)}
+              >
+                {t(showAllResults ? 'services.showFewerResults' : 'services.showMoreResults')}
+              </button>
+            )}
+          </div>
 
           {!loading && results.length === 0 && (
             <div className="card px-5 py-10 text-center text-muted">
@@ -233,14 +285,14 @@ export function ServicesPage() {
           )}
 
           <div className="grid gap-4">
-            {results.map(({ facility, distance }) => (
+            {displayedResults.map(({ facility, distance }) => (
               <FacilityCard key={facility.id} facility={facility} distance={distance} highlight={selected} />
             ))}
           </div>
 
-          <HotlinesCard />
         </div>
       </div>
-    </div>
+      </div>
+    </>
   )
 }

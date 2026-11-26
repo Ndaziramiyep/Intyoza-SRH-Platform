@@ -1,6 +1,7 @@
 import { apiLanguage, isAiUnavailable, type AiChatResponse, type IntyozaApi, type SessionDetails } from '../api/client'
-import type { Lang } from '../i18n/translations'
+import { translate, type Lang } from '../i18n/translations'
 import { answerOffline } from './guide'
+import { GENERIC_HELP } from './knowledge'
 import { placesNeed } from './places'
 import { detectCrisis, detectEscalation } from './safety'
 import type { ChatReply, ChatMessage, Escalation, ServiceNeed, TopicId, UserProfile } from './types'
@@ -87,12 +88,19 @@ export function sessionDetails(profile: UserProfile, lang: Lang): SessionDetails
   return { language: apiLanguage(lang), ageBand: profile.ageBand, gender: profile.gender, district: profile.district, province: profile.province }
 }
 
-/** No network: the local guide answers, and the local safety rules still show urgent help. */
-function offline(input: AskInput): AskResult {
+/**
+ * No network: the local guide answers, and the local safety rules still show urgent help. When the
+ * AI service itself failed (`aiDown`) and the guide has nothing specific, the reply says the
+ * assistant is not working right now, rather than that the question was not understood.
+ */
+function offline(input: AskInput, aiDown = false): AskResult {
   const reply = answerOffline(input.message, input.history, input.profile)
   const escalation = detectEscalation(input.message) ?? reply.escalation
   if (escalation?.reply) {
     return { ...reply, text: escalation.reply, simple: undefined, followUps: escalation.followUps, escalation, source: 'offline' }
+  }
+  if (aiDown && !escalation && reply.text === GENERIC_HELP.text) {
+    return { ...reply, text: translate(input.lang, 'ask.aiDown'), simple: undefined, followUps: [], action: undefined, source: 'offline' }
   }
   return { ...reply, escalation, source: 'offline' }
 }
@@ -121,13 +129,16 @@ function withPlaces(message: string, result: AskResult): AskResult {
 async function answer(input: AskInput, api?: IntyozaApi): Promise<AskResult> {
   if (api) {
     try {
-      const res = await api.chat({ message: input.message, sessionId: input.sessionId, suggestion: input.suggestion })
+      // The last messages go too, so a follow-up ("yes, where?") is answered with the question before it.
+      const history = input.history.slice(-6).map((m) => ({ role: m.role, content: m.text }))
+      const res = await api.chat({ message: input.message, sessionId: input.sessionId, suggestion: input.suggestion, history })
       // The AI service is down: the offline guide (with its safety rules) answers instead of an apology.
       // The chat keeps its session, so the next question goes back to the model.
-      if (isAiUnavailable(res)) return { ...offline(input), sessionId: res.sessionId ?? input.sessionId ?? undefined }
+      if (isAiUnavailable(res)) return { ...offline(input, true), sessionId: res.sessionId ?? input.sessionId ?? undefined }
       return fromModel(res, input.message)
     } catch {
-      // Falls through to the offline guide.
+      // The backend or the AI service could not be reached: the offline guide answers.
+      return offline(input, true)
     }
   }
   return offline(input)

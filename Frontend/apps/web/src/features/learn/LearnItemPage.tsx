@@ -109,7 +109,7 @@ export function LearnItemPage() {
           )}
         </div>
 
-        <aside className="sticky top-[84px] flex flex-col gap-3.5 max-[900px]:static">
+        <aside className="sticky top-[calc(var(--header-h)+16px)] flex flex-col gap-3.5 max-[900px]:static">
           <section className="card">
             <h3 className="flex items-center gap-2">
               <Icon name="chat" size={18} /> {t('learn.questions')}

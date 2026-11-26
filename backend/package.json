@@ -9,13 +9,15 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "build": "prisma generate",
-    "postinstall": "prisma generate",
-    "test": "node --test --test-concurrency=1 tests/*.test.js",
+    "test": "node scripts/run-tests.js",
     "lint": "eslint .",
     "format": "prettier --write .",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "db:seed": "node prisma/seed.js",
+    "db:backfill:learning": "node scripts/backfill-learning-hub.js",
+    "db:backfill:aliases": "node scripts/backfill-aliases.js"
   },
   "engines": {
     "node": ">=20.0.0"
@@ -23,9 +25,12 @@
   "dependencies": {
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.11.0",
     "dotenv": "^16.4.5",
+    "exceljs": "^4.4.0",
     "express": "^4.19.2",
     "jsonwebtoken": "^9.0.3",
+    "multer": "^2.0.2",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
     "pino": "^9.3.2",
@@ -39,5 +44,8 @@
     "prettier": "^3.3.3",
     "prisma": "^6.19.3",
     "supertest": "^7.0.0"
+  },
+  "prisma": {
+    "seed": "node prisma/seed.js"
   }
 }

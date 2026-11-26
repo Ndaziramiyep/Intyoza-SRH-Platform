@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-// Brand purple, its soft tint, and the text colour: the page's own colours, nothing new.
+// Forest green, its soft tint, and white: the page's shared palette.
 const COLOURS = ['var(--brand)', 'color-mix(in srgb, var(--brand) 45%, transparent)', 'color-mix(in srgb, var(--text) 35%, transparent)']
 const PIECES = 48
 

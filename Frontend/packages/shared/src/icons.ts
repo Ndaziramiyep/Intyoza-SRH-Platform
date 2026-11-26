@@ -45,6 +45,8 @@ export type IconName =
   | 'cookie'
   | 'help'
   | 'chevronRight'
+  | 'bell'
+  | 'logout'
 
 /** Stroke icon paths on a 24×24 grid (round caps and joins, 1.9 stroke), used by both apps. */
 export const ICON_PATHS: Record<IconName, string> = {
@@ -96,4 +98,6 @@ export const ICON_PATHS: Record<IconName, string> = {
     'M12 3a9 9 0 1 0 9 9 3.5 3.5 0 0 1-3.5-3.5A3.5 3.5 0 0 1 14 5a2 2 0 0 1-2-2z M8.5 10h.01 M9.5 15h.01 M14.5 14.5h.01',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.4-2.5 3.9 M12 17h.01',
   chevronRight: 'M9 6l6 6-6 6',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z M10 20.5a2 2 0 0 0 4 0',
+  logout: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3 M10 16l-4-4 4-4 M6 12h10',
 }

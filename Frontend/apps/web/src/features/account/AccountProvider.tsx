@@ -30,7 +30,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setUser(next)
       update(toAccount(next))
       // Age and sex from the account tailor the answers too.
-      shareProfile({ ageBand: next.ageBand, ...(next.gender ? { gender: next.gender } : {}), aboutAnswered: true })
+      shareProfile({ ageBand: next.ageBand, ...(next.gender ? { gender: next.gender } : {}), ...(next.district ? { district: next.district } : {}), aboutAnswered: true })
     },
     [update],
   )
@@ -91,7 +91,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       const next = await api.updateProfile(input)
       setUser(next)
       update(toAccount(next))
-      shareProfile({ ageBand: next.ageBand, ...(next.gender ? { gender: next.gender } : {}) })
+      shareProfile({ ageBand: next.ageBand, ...(next.gender ? { gender: next.gender } : {}), ...(next.district ? { district: next.district } : {}) })
     },
     [update],
   )

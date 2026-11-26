@@ -20,7 +20,7 @@ export function RumourBox() {
   }
 
   return (
-    <section className="mt-10 flex flex-wrap items-center gap-5 rounded-[28px] bg-brand-soft p-7 max-sm:p-5" aria-labelledby="rumour-title">
+    <section className="mx-auto mt-10 flex w-full max-w-[1200px] flex-wrap items-center gap-5 rounded-[28px] bg-brand-soft p-7 max-sm:p-5" aria-labelledby="rumour-title">
       <div className="min-w-0 flex-[1_1_320px]">
         <h2 id="rumour-title" className="m-0 mb-1.5 text-[1.4rem]">
           {s.rumourTitle}

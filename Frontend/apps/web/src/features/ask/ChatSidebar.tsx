@@ -3,7 +3,6 @@ import { Icon } from '../../components/Icon'
 import { useLanguage } from '../../i18n/context'
 import type { TKey } from '@intyoza/shared/i18n/translations'
 import type { ChatThread } from '@intyoza/shared/chat/chatStore'
-import { quickExit } from '../../lib/privacy/consent'
 import { usePrivacy } from '../../privacy/context'
 
 type Props = {
@@ -95,9 +94,6 @@ export function ChatSidebar({ threads, activeId, onNew, onSelect, onClearAll }: 
           }}
         >
           <Icon name="trash" size={16} className="shrink-0 text-muted" /> {t('ask.clearAll')}
-        </button>
-        <button type="button" className="btn btn-sm btn-dark w-full" onClick={quickExit}>
-          <Icon name="close" size={16} /> {t('privacy.quickExit')}
         </button>
       </div>
     </div>

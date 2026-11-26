@@ -13,6 +13,8 @@ export function errorHandler(err, req, res, next) {
       requestId: req.id,
     },
   };
+  // e.g. the list of things missing before a course can be published
+  if (status < 500 && err.details !== undefined) body.error.details = err.details;
 
   if (config.isDev && err.stack) {
     body.error.stack = err.stack;

@@ -1,19 +1,22 @@
 import { Router } from 'express';
 import { authRequired } from '../middleware/auth.js';
+import { requireSection } from '../middleware/ageAccess.js';
 import { createReferral, getUserReferrals } from '../services/professionals.service.js';
 
 export const professionalsRouter = Router();
 
-professionalsRouter.use(authRequired);
+professionalsRouter.use(authRequired, requireSection('PROFESSIONALS'));
 
 // creating professionalreferals
 professionalsRouter.post('/referrals', async (req, res, next) => {
   try {
-    const { contactMethod, topic } = req.body || {};
+    const { contactMethod, topic, callback, phone } = req.body || {};
     const referral = await createReferral({
       userId: req.user.id,
       contactMethod,
       topic,
+      callback,
+      phone,
     });
     res.status(201).json({ referral });
   } catch (err) {

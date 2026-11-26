@@ -56,6 +56,10 @@ class GenerateIn(BaseModel):
 class ChatIn(BaseModel):          # the ai/intyoza_srh contract used by backend/src/lib/ai/intyoza.js
     message: str = ""
     title: str = ""
+    # The conversation before this message, oldest first ({role: user | assistant, content}), so a follow-up
+    # such as "yes, where?" is read with the question and answer before it. Optional: old callers send none.
+    history: List[Turn] = Field(default_factory=list)
+    ageBand: Optional[str] = "UNKNOWN"
 
 
 # escalateReason of this service -> intent names the frontend knows from the intyoza_srh bot
@@ -71,7 +75,8 @@ def to_chat_reply(out):
         kind, intent = "not_sure", "srh_question"
     elif out["kind"] == "off_topic":
         kind, intent = "off_topic", "off_topic"
-    elif out["kind"] in ("greeting", "small_talk", "thanks", "goodbye", "empty", "ack", "ask", "how_are_you"):
+    elif out["kind"] in ("greeting", "small_talk", "thanks", "goodbye", "empty", "ack", "ask", "how_are_you",
+                         "fine", "fine_too"):
         kind, intent = "small_talk", "small_talk"
     else:
         kind, intent = "answer", "srh_question"
@@ -148,10 +153,13 @@ def create_app(adapter, info=None, stt=None):
         text = (body.message or body.title or "").strip()[:500]
         if not text:
             raise HTTPException(status_code=400, detail="empty message")
-        # The backend sends no user id or history here: each browser id keeps its own conversation,
-        # otherwise every message is answered on its own (never mixed with another user's chat).
+        # The backend sends the conversation so far as history. A browser id (X-Client-Id) keeps its own
+        # conversation here instead; with neither, the message is answered on its own (never mixed with
+        # another user's chat).
         user = f"client:{x_client_id}" if x_client_id else f"once:{uuid.uuid4()}"
-        out = adapter.generate({"userId": user, "language": "AUTO", "history": [], "message": text})
+        history = [{"role": t.role, "content": (t.content or "")[:1000]} for t in body.history][-12:]
+        out = adapter.generate({"userId": user, "language": "AUTO", "history": history, "message": text,
+                                "ageBand": body.ageBand or "UNKNOWN"})
         if user.startswith("once:"):
             adapter.forget(user)
         return to_chat_reply(out)

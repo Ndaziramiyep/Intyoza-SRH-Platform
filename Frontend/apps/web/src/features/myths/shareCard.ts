@@ -28,10 +28,13 @@ export async function drawFactCard({ stamp, claim, headline, footer }: Card): Pr
   canvas.height = SIZE
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
+  const palette = getComputedStyle(document.documentElement)
+  const primary = palette.getPropertyValue('--color-primary').trim() || '#174F46'
+  const secondary = palette.getPropertyValue('--color-secondary').trim() || '#FFFFFF'
   const font = getComputedStyle(document.body).fontFamily || 'sans-serif'
   await document.fonts?.ready
 
-  ctx.fillStyle = '#6c4ab6'
+  ctx.fillStyle = primary
   ctx.fillRect(0, 0, SIZE, SIZE)
   ctx.fillStyle = 'rgba(255,255,255,0.08)'
   ctx.beginPath()
@@ -44,10 +47,10 @@ export async function drawFactCard({ stamp, claim, headline, footer }: Card): Pr
   ctx.rotate(-0.05)
   ctx.font = `800 44px ${font}`
   const stampWidth = ctx.measureText(stamp).width + 48
-  ctx.strokeStyle = '#ffffff'
+  ctx.strokeStyle = secondary
   ctx.lineWidth = 6
   ctx.strokeRect(0, -46, stampWidth, 72)
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = secondary
   ctx.fillText(stamp, 24, 8)
   ctx.restore()
 
@@ -60,7 +63,7 @@ export async function drawFactCard({ stamp, claim, headline, footer }: Card): Pr
   }
 
   y += 50
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = secondary
   ctx.font = `800 64px ${font}`
   for (const l of wrap(ctx, headline, SIZE - PAD * 2).slice(0, 6)) {
     ctx.fillText(l, PAD, y)

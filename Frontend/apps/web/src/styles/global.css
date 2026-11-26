@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '../theme/design-tokens.css';
 
 /* dark: only when the person turns it on with the header toggle (data-theme). */
 @custom-variant dark {
@@ -7,48 +8,56 @@
   }
 }
 
-/* Intyoza uses three colours: base, ink and brand. Everything else below is a tint of those.
+/* Every public, account and staff surface uses the same forest-green and white palette.
    Fonts: Plus Jakarta Sans for headings, Inter for all other text. Both ship with the app (no font
    service is called) and only the Latin letters load. */
 :root {
-  --base: #fafaf8;
-  --ink: #263238;
-  --brand: #6c4ab6;
+  --base: var(--color-secondary);
+  --ink: var(--color-primary);
+  --brand: var(--color-primary);
 
-  --brand-strong: color-mix(in srgb, var(--brand) 85%, var(--ink));
-  --brand-soft: color-mix(in srgb, var(--brand) 10%, var(--base));
+  --brand-strong: var(--color-primary-hover);
+  --brand-soft: color-mix(in srgb, var(--brand) 15%, var(--base));
   --on-brand: var(--base);
-  --bg: var(--base);
-  --surface: var(--base);
-  --surface-2: color-mix(in srgb, var(--ink) 6%, var(--base));
+  --light-bg: #F8F9FA;
+  --bg: var(--light-bg);
+  /* Cards and panels (surface), and wells, chips and bands inside or between them (surface-2). */
+  --surface: color-mix(in srgb, var(--brand) 5%, var(--base));
+  --surface-2: color-mix(in srgb, var(--brand) 9%, var(--base));
   --text: var(--ink);
-  --text-muted: color-mix(in srgb, var(--ink) 72%, var(--base));
-  --border: color-mix(in srgb, var(--ink) 14%, var(--base));
+  /* Muted text and borders use opacity mixes of the forest-green primary. */
+  --text-muted: color-mix(in srgb, var(--ink) 76%, var(--base));
+  --border: color-mix(in srgb, var(--brand) 16%, var(--base));
   --focus: var(--brand);
   --scrim: color-mix(in srgb, var(--ink) 45%, transparent);
 
-  /* Learning Hub: category tones and status colours. Each strong colour passes WCAG AA (4.5:1) as
-     text on its own soft tint and on the page background, in light and dark. Purple stays the brand;
-     these only tell categories and states apart, always next to an icon or a word. */
-  --teal: #0f766e;
-  --coral: #c2410c;
-  --amber: #92400e;
-  --success: #166534;
+  /* Learning Hub: every category and status uses the shared two-color palette. */
+  --teal: var(--color-primary);
+  --coral: var(--color-primary);
+  --amber: var(--color-primary);
+  --success: var(--color-primary);
   --tone-soft-mix: 11%;
   --teal-soft: color-mix(in srgb, var(--teal) var(--tone-soft-mix), var(--base));
   --coral-soft: color-mix(in srgb, var(--coral) var(--tone-soft-mix), var(--base));
   --amber-soft: color-mix(in srgb, var(--amber) var(--tone-soft-mix), var(--base));
   --success-soft: color-mix(in srgb, var(--success) var(--tone-soft-mix), var(--base));
   /* Chart marks (reports): checked with the dataviz validator against each theme's surface. */
-  --chart: #6c4ab6;
+  --chart: var(--color-primary);
 
-  --radius-sm: 8px;
-  --radius: 14px;
-  --radius-lg: 22px;
+  --radius-sm: 12px;
+  --radius: 16px;
+  --radius-lg: 24px;
+
+  /* Depth: very soft, used sparingly. Thin borders do most of the separation. */
+  --shadow-soft: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 12px 32px -16px color-mix(in srgb, var(--ink) 22%, transparent);
+  --shadow-lift: 0 2px 4px color-mix(in srgb, var(--ink) 5%, transparent), 0 24px 48px -24px color-mix(in srgb, var(--brand) 40%, transparent);
 
   --display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif;
   --sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --max: 1160px;
+  --max: 1360px;
+  /* Shared section rhythm: room to breathe without stretching short screens. */
+  --section-y: clamp(48px, 7vw, 88px);
+  --header-h: 72px;
 
   font: 16px/1.55 var(--sans);
   color: var(--text);
@@ -57,18 +66,103 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Light is the default. Dark theme, chosen in the header: the same three roles, in the dark logo's purple. */
+/* Dark mode uses charcoal surfaces and keeps green for interactive accents. */
 :root[data-theme='dark'] {
-  --base: #131217;
-  --ink: #ecebf0;
-  --brand: #b39ddb;
-  --teal: #5eead4;
-  --coral: #fdba74;
-  --amber: #fcd34d;
-  --success: #86efac;
+  --dark-bg: #121416;
+  --dark-surface: #1b1e21;
+  --dark-surface-2: #25292d;
+  --dark-text: #f3f5f6;
+  --dark-muted: #b8bec3;
+  --dark-border: #3b4147;
+  --dark-brand: #a5b0ab;
+  --dark-brand-strong: #c0c8c4;
+  --color-primary: #607069;
+  --color-primary-hover: #78867f;
+  --color-primary-soft: color-mix(in srgb, var(--color-primary) 15%, var(--dark-bg));
+  --color-primary-softer: color-mix(in srgb, var(--color-primary) 8%, var(--dark-bg));
+  --color-primary-border: color-mix(in srgb, var(--color-primary) 32%, var(--dark-bg));
+  --color-primary-muted: #b8bec3;
+  --base: var(--dark-bg);
+  --ink: var(--dark-text);
+  --brand: var(--dark-brand);
+  --brand-strong: var(--dark-brand-strong);
+  --brand-soft: color-mix(in srgb, var(--dark-brand) 16%, var(--dark-bg));
+  --teal: var(--dark-brand);
+  --coral: var(--dark-brand);
+  --amber: var(--dark-brand);
+  --success: var(--dark-brand);
+  --bg: var(--dark-bg);
+  --surface: var(--dark-surface);
+  --surface-2: var(--dark-surface-2);
+  --text: var(--dark-text);
+  --text-muted: var(--dark-muted);
+  --border: var(--dark-border);
+  --focus: var(--dark-brand-strong);
+  --on-brand: var(--dark-bg);
   --tone-soft-mix: 16%;
-  --chart: #9b7fe3;
+  --chart: var(--dark-brand-strong);
+  --scrim: rgb(0 0 0 / 0.68);
+  --shadow-soft: none;
+  --shadow-lift: none;
   color-scheme: dark;
+}
+
+/* Auth and dashboard experiences share one forest-green and white system. */
+:is(.auth-page, .dash-page, .staff-dashboard) {
+  --base: var(--color-secondary);
+  --ink: var(--color-primary);
+  --brand: var(--color-primary);
+  --brand-strong: var(--color-primary-hover);
+  --brand-soft: var(--color-primary-soft);
+  --on-brand: var(--color-secondary);
+  --bg: var(--light-bg);
+  --surface: var(--color-secondary);
+  --surface-2: var(--color-primary-softer);
+  --text: var(--color-primary);
+  --text-muted: var(--color-primary-muted);
+  --border: var(--color-primary-border);
+  --focus: var(--color-primary);
+  --scrim: color-mix(in srgb, var(--color-primary) 48%, transparent);
+  --teal: var(--color-primary);
+  --coral: var(--color-primary);
+  --amber: var(--color-primary);
+  --success: var(--color-primary);
+  --tone-soft-mix: 10%;
+  --teal-soft: var(--color-primary-soft);
+  --coral-soft: var(--color-primary-soft);
+  --amber-soft: var(--color-primary-soft);
+  --success-soft: var(--color-primary-soft);
+  --chart: var(--color-primary);
+  --shadow-soft: 0 1px 2px color-mix(in srgb, var(--color-primary) 6%, transparent), 0 12px 32px -16px color-mix(in srgb, var(--color-primary) 20%, transparent);
+  --shadow-lift: 0 2px 4px color-mix(in srgb, var(--color-primary) 6%, transparent), 0 24px 48px -24px color-mix(in srgb, var(--color-primary) 32%, transparent);
+}
+
+:root[data-theme='dark'] :is(.auth-page, .dash-page, .staff-dashboard) {
+  --base: var(--dark-bg);
+  --ink: var(--dark-text);
+  --brand: var(--dark-brand);
+  --brand-strong: var(--dark-brand-strong);
+  --brand-soft: color-mix(in srgb, var(--dark-brand) 16%, var(--dark-bg));
+  --on-brand: var(--dark-bg);
+  --bg: var(--dark-bg);
+  --surface: var(--dark-surface);
+  --surface-2: var(--dark-surface-2);
+  --text: var(--dark-text);
+  --text-muted: var(--dark-muted);
+  --border: var(--dark-border);
+  --focus: var(--dark-brand-strong);
+  --scrim: rgb(0 0 0 / 0.68);
+  --teal: var(--dark-brand);
+  --coral: var(--dark-brand);
+  --amber: var(--dark-brand);
+  --success: var(--dark-brand);
+  --teal-soft: var(--brand-soft);
+  --coral-soft: var(--brand-soft);
+  --amber-soft: var(--brand-soft);
+  --success-soft: var(--brand-soft);
+  --chart: var(--dark-brand-strong);
+  --shadow-soft: none;
+  --shadow-lift: none;
 }
 
 /* Tailwind colours read the variables above, so every utility follows light/dark automatically. */
@@ -102,9 +196,19 @@
 /* The page container: centred column with side gutters (replaces Tailwind's breakpoint container). */
 @utility container {
   width: 100%;
-  max-width: var(--max);
+  max-width: calc(var(--max) + 32px);
   margin-inline: auto;
-  padding-inline: 20px;
+  padding-inline: 16px;
+  @media (max-width: 640px) {
+    padding-inline: 12px;
+  }
+}
+
+.brand-token-logo {
+  background-color: var(--text);
+  mask-position: left center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
 }
 
 @layer base {
@@ -113,8 +217,12 @@
   ::after {
     border-color: var(--border);
   }
+  html {
+    scroll-padding-top: calc(var(--header-h) + 16px);
+  }
   body {
     min-height: 100svh;
+    background: var(--bg);
   }
   #root {
     display: flex;
@@ -171,10 +279,10 @@
 /* Shared building blocks used across many screens. */
 @layer components {
   .btn {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border border-transparent px-[18px] py-2.5 font-semibold no-underline transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-transparent px-[18px] py-2.5 font-semibold no-underline transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55;
   }
   .btn-sm {
-    @apply min-h-9 px-3.5 py-1.5 text-[0.9rem];
+    @apply min-h-10 px-3.5 py-1.5 text-[0.9rem];
   }
   .btn-primary {
     @apply bg-brand text-on-brand hover:bg-brand-strong;
@@ -196,14 +304,14 @@
   }
 
   .chip {
-    @apply inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[0.9rem] font-medium text-fg no-underline hover:border-brand aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-on-brand;
+    @apply inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[0.9rem] font-medium text-fg no-underline hover:border-brand aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-on-brand;
   }
   .chip-row {
     @apply flex flex-wrap gap-2;
   }
 
   .tag {
-    @apply inline-block rounded-full bg-surface-2 px-2.5 py-0.5 text-[0.78rem] font-semibold text-muted;
+    @apply inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 text-[0.78rem] font-semibold text-muted;
   }
   .tag-free {
     @apply bg-surface-2 text-fg;
@@ -219,13 +327,56 @@
   }
 
   .card {
-    @apply rounded-[14px] border border-line bg-surface p-5 [&>p:last-child]:mb-0;
+    @apply rounded-[20px] border border-line bg-surface p-5 shadow-[0_1px_2px_color-mix(in_srgb,var(--brand)_6%,transparent),0_10px_28px_-18px_color-mix(in_srgb,var(--brand)_30%,transparent)] [&>p:last-child]:mb-0;
+  }
+
+  /* Shared section layout and type scale. */
+  .section {
+    padding-block: var(--section-y);
+  }
+  .section-head {
+    @apply mx-auto mb-[clamp(36px,5vw,56px)] max-w-[720px] text-center;
+  }
+  .section-title {
+    @apply m-0 font-display text-[clamp(2rem,4vw,3rem)] leading-[1.1] font-bold tracking-[-0.025em] text-balance;
+  }
+  .display-title {
+    @apply m-0 font-display text-[clamp(2.75rem,6.4vw,5rem)] leading-[1.02] font-extrabold tracking-[-0.035em] text-balance;
+  }
+  .lede {
+    @apply text-[1.0625rem] leading-[1.7] text-muted;
+  }
+  .section-head .lede {
+    @apply mx-auto mt-4 mb-0 max-w-[58ch];
+  }
+  /* A card that lifts on hover, with a soft shadow. */
+  .card-hover {
+    transition:
+      transform 220ms ease-out,
+      box-shadow 220ms ease-out,
+      border-color 220ms ease-out;
+  }
+  .card-hover:hover {
+    box-shadow: var(--shadow-lift);
+    border-color: color-mix(in srgb, var(--brand) 40%, var(--border));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .card-hover:hover {
+      transform: translateY(-4px);
+    }
+  }
+  /* Small rounded square holding a feature icon. */
+  .icon-tile {
+    @apply grid size-12 shrink-0 place-items-center rounded-[14px] bg-brand-soft text-brand;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-[0.8rem] font-semibold text-brand;
   }
 
   .input,
   .select,
   .textarea {
-    @apply min-h-11 w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-fg focus:border-transparent focus:outline-2 focus:outline-offset-0 focus:outline-focus;
+    @apply min-h-12 w-full rounded-[14px] border border-line bg-[var(--base)] px-3.5 py-2.5 text-fg focus:border-transparent focus:outline-2 focus:outline-offset-0 focus:outline-focus;
   }
   .label {
     @apply mb-1.5 block text-[0.9rem] font-medium;
@@ -252,7 +403,7 @@
     @apply pt-10 pb-6 [&_p]:max-w-[62ch] [&_p]:text-[1.05rem] [&_p]:text-muted;
   }
   .eyebrow {
-    @apply mb-2.5 inline-flex items-center gap-2 text-[0.85rem] font-bold tracking-[0.06em] text-brand uppercase;
+    @apply mb-3.5 inline-flex items-center gap-2 text-[0.8rem] font-bold tracking-[0.12em] text-brand uppercase;
   }
 
   /* Formatted text from RichText (chat answers, lessons): bring back list bullets and spacing */
@@ -263,7 +414,7 @@
   /* A row that scrolls sideways on a phone (Learning Hub categories, "For you"): it runs to the screen
      edges, snaps to each item and keeps the page gutter as scroll padding. Wraps from 640px up. */
   .scroll-row {
-    @apply flex gap-2.5 max-sm:-mx-5 max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-5 max-sm:overflow-x-auto max-sm:px-5 max-sm:pb-1 sm:flex-wrap;
+    @apply flex gap-2.5 max-sm:-mx-4 max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 sm:flex-wrap;
     scrollbar-width: none;
   }
   .scroll-row > * {
@@ -272,12 +423,12 @@
 
   /* Round icon button (theme toggle, read aloud, menus) */
   .icon-btn {
-    @apply grid size-[38px] shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 text-fg hover:bg-surface-2;
+    @apply grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 text-fg hover:bg-surface-2;
   }
 
   /* Small round action under a group chat message */
   .chat-action {
-    @apply inline-flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full border-0 bg-transparent px-1.5 text-muted hover:bg-surface-2 hover:text-fg aria-pressed:bg-brand-soft aria-pressed:text-brand;
+    @apply inline-flex h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full border-0 bg-transparent px-1.5 text-muted hover:bg-surface-2 hover:text-fg aria-pressed:bg-brand-soft aria-pressed:text-brand;
   }
 
   /* Chat avatar and round send button (home + chat) */
@@ -373,7 +524,12 @@
 
 /* A new page, a new chat message, a result being revealed. */
 .page-enter {
-  animation: rise 260ms ease-out backwards;
+  animation: rise 360ms var(--ease-out) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation: none;
+  }
 }
 .message-enter {
   animation: pop 320ms ease-out backwards;
@@ -511,16 +667,28 @@
 }
 
 
-/* The navbar pill glides between links, overshooting a little as it lands. */
-.nav-pill {
-  transition:
-    left 340ms cubic-bezier(0.34, 1.4, 0.64, 1),
-    width 340ms cubic-bezier(0.34, 1.4, 0.64, 1),
-    top 340ms ease-out,
-    opacity 220ms ease-out;
-}
 .nav-link {
-  transition: color 180ms ease-out;
+  transition: color 180ms ease-out, background-color 180ms ease-out;
+}
+.nav-link:hover,
+.nav-link:focus-visible,
+.explore-item:hover,
+.explore-item:focus-visible {
+  background-color: color-mix(in srgb, var(--brand) 8%, var(--bg));
+  color: var(--brand);
+}
+.header-control-toggle {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+.header-control-toggle:hover {
+  background: color-mix(in srgb, var(--brand) 8%, var(--bg));
+  color: var(--brand);
+}
+.lang-switch > button:hover {
+  background: color-mix(in srgb, var(--brand) 8%, var(--bg));
+  color: var(--brand);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -633,13 +801,6 @@
   }
 }
 
-/* The bar would sit on top of the phone keyboard while typing, taking room from what is being typed. */
-@media (pointer: coarse) {
-  body:has(input:focus, textarea:focus, select:focus) .bottom-tabs {
-    display: none;
-  }
-}
-
 /* Home page. */
 @keyframes marquee {
   to {
@@ -648,7 +809,7 @@
 }
 .marquee {
   overflow: hidden;
-  mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+  mask-image: none;
 }
 .marquee-track {
   animation: marquee 50s linear infinite;
@@ -745,18 +906,47 @@
   }
 }
 
-/* The brand panel: soft shapes drifting behind the text. */
-.auth-panel {
-  background:
-    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--brand) 92%, var(--base)) 0%, transparent 60%),
-    linear-gradient(150deg, var(--brand) 0%, var(--brand-strong) 100%);
-  color: var(--on-brand);
+/* Auth pages use the shared white surface and green controls. */
+.auth-page {
+  background: var(--bg);
+}
+.auth-card {
+  box-shadow:
+    0 2px 5px color-mix(in srgb, var(--ink) 4%, transparent),
+    0 28px 72px -38px color-mix(in srgb, var(--brand) 24%, transparent);
+  animation: pop 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.auth-primary-button {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-secondary);
+  box-shadow: 0 8px 20px -14px color-mix(in srgb, var(--brand) 50%, transparent);
+}
+.auth-primary-button:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+.auth-primary-button:focus-visible,
+.auth-secondary-button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand) 38%, transparent);
+  outline-offset: 3px;
+}
+.auth-secondary-button {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.auth-secondary-button:hover {
+  border-color: color-mix(in srgb, var(--brand) 28%, transparent);
+  background: var(--brand-soft);
+  color: var(--brand);
 }
 .auth-blob {
   position: absolute;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--base) 22%, transparent);
-  filter: blur(2px);
+  background: color-mix(in srgb, var(--brand) 11%, transparent);
+  filter: blur(8px);
   animation: blob-drift 12s ease-in-out infinite alternate;
 }
 .auth-blob:nth-child(2) {
@@ -825,62 +1015,6 @@
   }
 }
 
-/* Log in / sign up: a calm light page with slow purple glows behind one card. */
-.auth-bg {
-  background: var(--bg);
-}
-.auth-glow {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(70px);
-  opacity: 0.55;
-  animation: glow-drift 18s ease-in-out infinite alternate;
-}
-.auth-glow-a {
-  width: 520px;
-  height: 520px;
-  top: -160px;
-  left: -120px;
-  background: color-mix(in srgb, var(--brand) 55%, transparent);
-}
-.auth-glow-b {
-  width: 460px;
-  height: 460px;
-  right: -140px;
-  bottom: -160px;
-  background: color-mix(in srgb, #f08fc0 50%, transparent);
-  animation-duration: 22s;
-  animation-delay: -6s;
-}
-.auth-glow-c {
-  width: 340px;
-  height: 340px;
-  top: 40%;
-  left: 55%;
-  background: color-mix(in srgb, var(--brand) 30%, #8fd0ff);
-  opacity: 0.3;
-  animation-duration: 26s;
-  animation-delay: -12s;
-}
-@keyframes glow-drift {
-  to {
-    transform: translate(60px, 40px) scale(1.15);
-  }
-}
-/* A faint dot pattern, fading out towards the edges. */
-.auth-dots {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(color-mix(in srgb, var(--ink) 14%, transparent) 1px, transparent 1px);
-  background-size: 22px 22px;
-  mask-image: radial-gradient(70% 60% at 50% 45%, #000 0%, transparent 100%);
-}
-.auth-card {
-  box-shadow:
-    0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent),
-    0 30px 70px -30px color-mix(in srgb, var(--brand) 45%, transparent);
-  animation: pop 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
 /* Switching between log in and sign up: the new form slides in from the side of its tab. */
 .slide-from-right {
   animation: slide-in-right 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -911,4 +1045,1529 @@
   .sheet-enter[open] {
     animation: sheet-up 260ms cubic-bezier(0.2, 0.7, 0.3, 1);
   }
+}
+
+/* ── 2026 landing redesign ─────────────────────────────────────────────── */
+
+/* Shared brand footer across every page. */
+.site-footer {
+  border-top: 1px solid color-mix(in srgb, var(--on-brand) 22%, transparent);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.site-footer :focus-visible {
+  outline-color: currentColor;
+}
+
+/* The phone drawer slides down into place. */
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+.drawer-enter {
+  animation: drawer-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Home hero: spacious editorial layout with an open white canvas and a supporting image. */
+.hero-frame {
+  width: min(100%, calc(var(--max) + 32px));
+  margin-inline: auto;
+  padding: clamp(24px, 3vw, 48px) 16px clamp(24px, 3vw, 44px);
+  color: var(--text);
+  background: var(--bg);
+}
+.hero-slides {
+  min-height: clamp(440px, calc(100svh - var(--header-h) - 160px), 620px);
+}
+.hero-photo-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 32px;
+  box-shadow: 0 28px 64px -40px color-mix(in srgb, var(--color-primary) 40%, transparent);
+}
+.hero-title {
+  max-width: 15ch;
+  margin: 0 0 18px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2.6rem, 4.2vw, 4.25rem);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  color: var(--text);
+}
+.hero-title-accent {
+  color: var(--text);
+}
+.home-myth-card {
+  background: var(--bg);
+}
+.service-directory-page {
+  max-width: 1200px;
+}
+.service-suggestion {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--brand) 5%, transparent);
+}
+.service-search-panel {
+  background: var(--surface);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--brand) 5%, transparent);
+}
+.service-category-tabs button {
+  min-height: 40px;
+}
+.service-search-panel details[open] > summary svg {
+  transform: rotate(180deg);
+}
+.facility-directory-card {
+  transition: border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+.facility-directory-card:hover {
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--border));
+}
+@media (max-width: 700px) {
+  .service-suggestion {
+    align-items: flex-start;
+  }
+  .service-suggestion > div:last-child {
+    width: 100%;
+  }
+  .service-suggestion > div:last-child .btn {
+    flex: 1 1 auto;
+  }
+}
+@media (max-width: 520px) {
+  .facility-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .facility-actions .btn {
+    width: 100%;
+  }
+}
+.myth-cards-grid > .myth-list-card {
+  min-width: 0;
+  min-height: 190px;
+  gap: 16px;
+  border-radius: 22px;
+  padding: clamp(20px, 2vw, 28px);
+  background: linear-gradient(145deg, var(--surface), var(--surface-2));
+  box-shadow: 0 12px 30px -24px color-mix(in srgb, var(--color-primary) 42%, transparent);
+}
+.myth-list-card .myth-card-claim {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+  line-height: 1.35;
+}
+.myth-list-card .grid-cols-3 {
+  gap: 10px;
+}
+.hero-visual {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  height: clamp(280px, 25vw, 390px);
+}
+.hero-card {
+  position: absolute;
+  right: clamp(-18px, -1vw, -8px);
+  bottom: clamp(18px, 3vw, 40px);
+}
+.hero-glass-card {
+  width: min(clamp(270px, 22vw, 360px), calc(100vw - 48px));
+}
+.hero-arrow {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--brand);
+  cursor: pointer;
+  transition: background-color 200ms ease-out, transform 200ms ease-out;
+}
+.hero-arrow:hover {
+  transform: translateY(-2px);
+  background: var(--brand-soft);
+}
+
+/* Hero slides cross-fade; the incoming one rises a little. */
+.hero-slide {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
+  align-items: center;
+  gap: clamp(32px, 4vw, 60px);
+  min-width: 0;
+  transition:
+    opacity 600ms ease-out,
+    visibility 600ms;
+}
+.hero-copy {
+  min-width: 0;
+}
+.hero-copy > .hero-sub {
+  max-width: 48ch;
+}
+.hero-copy > div:last-child {
+  row-gap: 20px;
+}
+@media (max-width: 760px) {
+  .hero-frame {
+    padding: 24px 12px 48px;
+  }
+  .hero-slides {
+    min-height: 0;
+  }
+  .hero-slide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+  .hero-title {
+    max-width: 15ch;
+    font-size: clamp(2.5rem, 11vw, 4rem);
+  }
+  .hero-visual {
+    height: clamp(240px, 62vw, 340px);
+    margin-right: 14px;
+  }
+  .hero-card {
+    right: -14px;
+    bottom: 18px;
+  }
+}
+@media (max-width: 480px) {
+  .hero-glass-card {
+    width: min(270px, calc(100vw - 56px));
+    padding: 14px;
+  }
+  .hero-copy > div:last-child {
+    align-items: flex-start;
+  }
+}
+.hero-slide[data-active='false'] {
+  opacity: 0;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-slide[data-active='true'] .hero-copy > * {
+    animation: rise 640ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .hero-slide[data-active='true'] .hero-copy > :nth-child(2) {
+    animation-delay: 80ms;
+  }
+  .hero-slide[data-active='true'] .hero-copy > :nth-child(3) {
+    animation-delay: 160ms;
+  }
+  .hero-slide[data-active='true'] .hero-copy > :nth-child(4) {
+    animation-delay: 240ms;
+  }
+  .hero-slide[data-active='true'] .hero-card {
+    animation: pop 760ms cubic-bezier(0.22, 1, 0.36, 1) backwards 240ms;
+  }
+}
+
+/* Accordion: the answer opens by growing its row from 0 to its natural height. */
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.accordion-panel[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+.accordion-panel > div {
+  overflow: hidden;
+}
+.accordion-icon {
+  transition: rotate 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* "How it works" connectors between numbered steps. */
+.step-line {
+  border-left: 2px dotted var(--brand);
+  opacity: 0.4;
+}
+
+/* Learning Hub article covers zoom slowly on hover. */
+@media (prefers-reduced-motion: no-preference) {
+  .cover-zoom img {
+    transition: transform 600ms ease-out;
+  }
+  .cover-zoom:hover img {
+    transform: scale(1.05);
+  }
+}
+
+/* ── User dashboard ─────────────────────────────────────────────────────── */
+/* Page: the white page surface; cards use a subtle tint of the forest-green primary. */
+.dash-page {
+  --max: 1600px;
+  --brand: var(--color-primary);
+  --brand-strong: var(--color-primary-hover);
+  --brand-soft: var(--color-primary-soft);
+  --on-brand: var(--color-secondary);
+  --bg: color-mix(in srgb, var(--color-primary) 7%, #f7f8f6);
+  --surface: var(--color-secondary);
+  --surface-2: color-mix(in srgb, var(--brand) 6%, var(--color-secondary));
+  --border: color-mix(in srgb, var(--brand) 11%, var(--color-secondary));
+  --focus: var(--brand);
+  background: var(--bg);
+}
+.dash-page #dash-main .container {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.dash-page #dash-main .back-link.mt-8 {
+  margin-top: 0;
+}
+/* Sidebar: a dark green panel floating at the left edge, with the white IntyozaSRH logo. */
+.dash-rail {
+  --rail: var(--color-primary);
+  --rail-ink: rgb(255 255 255 / 0.74);
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-radius: 0 28px 28px 0;
+  background: var(--rail);
+  color: #fff;
+  scrollbar-width: none;
+}
+:root[data-theme='dark'] .dash-rail {
+  --rail: #0b2b26;
+}
+.dash-rail-logo {
+  background-color: #fff;
+  mask-position: left center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+.dash-rail-close {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+.dash-rail-link {
+  border-radius: 14px 0 0 14px;
+  background: transparent;
+  color: var(--rail-ink);
+  font: inherit;
+  font-weight: 500;
+  transition:
+    background-color 200ms ease-out,
+    color 200ms ease-out;
+}
+.dash-rail-link:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+/* The open page: a tab in the page's own colour, cut into the panel. The two pseudo-elements draw
+   the curved corners above and below it, so the tab flows out into the page. */
+.dash-rail-link[aria-current='page'] {
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 700;
+}
+.dash-rail-link[aria-current='page']::before,
+.dash-rail-link[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+}
+.dash-rail-link[aria-current='page']::before {
+  top: -20px;
+  background: radial-gradient(circle at 0 0, transparent 20px, var(--bg) 20.5px);
+}
+.dash-rail-link[aria-current='page']::after {
+  bottom: -20px;
+  background: radial-gradient(circle at 0 100%, transparent 20px, var(--bg) 20.5px);
+}
+/* As a slide-over menu (below the lg breakpoint) there is no page beside the panel to join, so the
+   open page is a plain light pill inside it. */
+@media (max-width: 1023px) {
+  .dash-rail-link {
+    width: calc(100% - 16px);
+    border-radius: 14px;
+  }
+  .dash-rail-link[aria-current='page']::before,
+  .dash-rail-link[aria-current='page']::after {
+    display: none;
+  }
+  .dash-rail-logo {
+    width: 140px;
+    height: 32px;
+  }
+}
+/* Joined groups under "My groups": small links; the open group is highlighted. */
+/* The list hangs from a thin guide line under the "My groups" icon. */
+.dash-rail-groups {
+  margin: 6px 16px 8px 24px;
+  padding-left: 14px;
+  border-left: 1px solid rgb(255 255 255 / 0.2);
+}
+.dash-rail-group {
+  color: rgb(255 255 255 / 0.62);
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
+}
+.dash-rail-group:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+.dash-rail-group[aria-current='page'] {
+  background: rgb(255 255 255 / 0.13);
+  color: #fff;
+  font-weight: 700;
+}
+.dash-rail-help {
+  background: #fff;
+  color: var(--color-primary);
+  font: inherit;
+  transition: background-color 200ms ease-out;
+}
+.dash-rail-help:hover {
+  background: #daf1de;
+}
+.dash-rail-help > span:first-child {
+  background: #daf1de;
+}
+.dash-rail-help .dash-rail-muted {
+  color: color-mix(in srgb, var(--color-primary) 75%, #fff);
+}
+:root[data-theme='dark'] .dash-rail-help {
+  background: #daf1de;
+  color: #0b2b26;
+}
+:root[data-theme='dark'] .dash-rail-help > span:first-child {
+  background: #fff;
+}
+:root[data-theme='dark'] .dash-rail-help .dash-rail-muted {
+  color: #235347;
+}
+.dash-rail-logout {
+  background: transparent;
+  color: var(--rail-ink);
+  font: inherit;
+  font-weight: 500;
+  transition:
+    background-color 200ms ease-out,
+    color 200ms ease-out;
+}
+.dash-rail-logout:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+.dash-rail :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+.dash-rail .dash-rail-link[aria-current='page']:focus-visible {
+  outline-color: var(--text);
+}
+
+/* Library filters: outlined, and filled only for the chosen category. */
+.dash-filter {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out;
+}
+.dash-filter:hover {
+  border-color: color-mix(in srgb, var(--text) 40%, var(--border));
+}
+.dash-filter[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+/* Dashboard header: stays at the top while the page scrolls, on the page's own colour. */
+.dash-header {
+  margin-inline: calc(-1 * clamp(24px, 2.8vw, 40px)) calc(-1 * clamp(24px, 3.9vw, 56px));
+  padding-inline: clamp(24px, 2.8vw, 40px) clamp(24px, 3.9vw, 56px);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 8px 24px -20px rgb(5 31 32 / 0.35);
+}
+.dash-title {
+  color: var(--text);
+}
+.dash-header .dash-search-control input {
+  background: var(--bg);
+}
+/* Dark dashboard: the brand green is the page colour, so names, tags and links in a group read in the text colour. */
+:root[data-theme='dark'] .dash-page :is(.group-chat, .group-chat ~ *, aside) :is(.text-brand, a, .tag-brand) {
+  color: var(--text);
+}
+:root[data-theme='dark'] .dash-page .group-chat .tag-brand {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+/* Leave group: a quiet outlined button in the chat header. */
+.chat-leave {
+  --leave: #b42318;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--leave) 35%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--leave) 6%, transparent);
+  color: var(--leave);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 160ms ease-out, color 160ms ease-out;
+}
+.chat-leave:hover {
+  border-color: var(--leave);
+  background: color-mix(in srgb, var(--leave) 12%, transparent);
+}
+:root[data-theme='dark'] .chat-leave {
+  --leave: #fca5a5;
+}
+
+/* Groups tab: a two-way switch between all groups and the joined ones. */
+.dash-segment {
+  background: var(--surface-2);
+}
+.dash-segment-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
+}
+.dash-segment-btn:hover {
+  color: var(--text);
+}
+.dash-segment-btn[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 18%, transparent);
+}
+.dash-segment-count {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.dash-joined-badge {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--text);
+}
+
+/* Folds the joined groups under "My groups" away. */
+.dash-rail-fold {
+  background: transparent;
+  color: var(--rail-ink);
+}
+.dash-rail-fold:hover {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+.dash-rail-fold[data-current] {
+  color: var(--text);
+}
+.dash-rail-fold[data-current]:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+/* Group chat: a soft tinted message area inside the white card. */
+.group-chat-feed {
+  background: color-mix(in srgb, var(--text) 3.5%, var(--surface));
+}
+.chat-bubble-mod {
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--border));
+  background: color-mix(in srgb, var(--brand) 7%, var(--surface));
+}
+.chat-mini-action {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.8;
+  transition:
+    background-color 160ms ease-out,
+    opacity 160ms ease-out;
+}
+.chat-mini-action:hover,
+.chat-mini-action[aria-expanded='true'] {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  opacity: 1;
+}
+
+/* Notifications: the bell in the header and its list. */
+.dash-bell {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.dash-bell-count {
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.dash-notice {
+  font: inherit;
+  transition: background-color 160ms ease-out;
+}
+.dash-notice[data-fresh] {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.dash-notice:hover {
+  background: var(--surface-2);
+}
+.dash-notice-icon {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.dash-notice-dot {
+  background: var(--text);
+}
+.dash-stat-card {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+  padding: 20px 24px;
+  box-shadow: var(--shadow-soft);
+}
+.hub-category-disclosure > summary::marker {
+  content: '';
+}
+.hub-category-chevron {
+  transition: transform 180ms ease-out;
+}
+.hub-category-disclosure[open] .hub-category-chevron {
+  transform: rotate(-90deg);
+}
+.dash-promo {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.dash-promo-description {
+  color: var(--text-muted);
+}
+.dash-promo-action {
+  background: var(--surface);
+  color: var(--brand);
+}
+.dash-profile-trigger {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+.dash-profile-trigger:hover {
+  background: var(--brand-soft);
+}
+.dash-profile-avatar {
+  background: var(--color-primary);
+  color: var(--color-secondary);
+}
+.dash-page .btn,
+.dash-page .btn:not(:disabled) {
+  border-color: var(--color-primary);
+  border-radius: 12px;
+  background: var(--color-primary);
+  background-image: none;
+  box-shadow: none;
+  color: var(--color-secondary);
+}
+.dash-page .btn:not(:disabled):hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  background-image: none;
+  box-shadow: none;
+  color: var(--color-secondary);
+}
+.dash-page .btn.btn-primary:not(:disabled),
+.dash-page .btn.btn-primary:not(:disabled):hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  background-image: none;
+  box-shadow: none;
+  color: var(--color-secondary);
+}
+.dash-page .dash-course-action,
+.dash-page .dash-course-action:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-secondary);
+}
+.dash-page .dashboard-primary-action {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  background-image: none;
+  color: var(--color-secondary);
+}
+.dash-page .dashboard-primary-action:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  background-image: none;
+  color: var(--color-secondary);
+  opacity: 0.92;
+}
+.dash-page [data-dashboard-tab='learning'] .chip,
+.dash-page [data-dashboard-tab='learning'] .icon-btn {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-secondary);
+}
+.dash-page [data-dashboard-tab='learning'] .chip:hover,
+.dash-page [data-dashboard-tab='learning'] .chip:active,
+.dash-page [data-dashboard-tab='learning'] .icon-btn:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-secondary);
+  opacity: 0.9;
+}
+.dash-page [data-dashboard-tab='learning'] .chip:focus-visible,
+.dash-page [data-dashboard-tab='learning'] .icon-btn:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-primary) 28%, transparent);
+  outline-offset: 2px;
+}
+.dash-header .lang-switch > button {
+  height: 36px;
+  min-width: 40px;
+  border-radius: 6px;
+}
+.dash-header .lang-switch > button[aria-pressed='true'] {
+  background: transparent;
+  color: var(--brand);
+}
+.dash-header > .icon-btn,
+.dash-header .dash-menu-toggle {
+  border-radius: 12px;
+}
+@layer components {
+  .dash-card {
+    @apply rounded-[30px] bg-surface shadow-[0_10px_60px_-20px_color-mix(in_srgb,var(--brand)_18%,transparent)];
+  }
+  :root[data-theme='dark'] .dash-card {
+    @apply bg-surface-2 shadow-none;
+  }
+  /* Search and sort fields inside a card. */
+  .dash-field {
+    @apply h-10 rounded-[10px] bg-[color-mix(in_srgb,var(--brand)_4%,var(--base))] text-[0.82rem] text-fg outline-none focus-within:outline-2 focus-within:outline-focus;
+  }
+  :root[data-theme='dark'] .dash-field {
+    @apply bg-surface;
+  }
+  /* Pagination: small squares, the current page filled. */
+  .pager-btn {
+    @apply grid h-7 min-w-7 cursor-pointer place-items-center rounded-[5px] border border-line bg-surface-2 px-1.5 text-[0.75rem] font-medium text-fg transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-40 aria-[current=page]:border-brand aria-[current=page]:bg-brand aria-[current=page]:text-on-brand;
+  }
+}
+
+/* ── Foundations: motion, scrolling, reading ────────────────────────────── */
+:root {
+  /* One set of timings for the whole app: quick for feedback, calm for things arriving. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-fast: 160ms;
+  --dur: 260ms;
+  --dur-slow: 560ms;
+}
+
+/* Nothing can push the page sideways on a phone (clip, unlike hidden, keeps sticky headers working). */
+html,
+body {
+  overflow-x: clip;
+}
+body {
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+}
+/* Headings break into even lines; paragraphs avoid a lonely last word. */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p,
+li,
+blockquote {
+  text-wrap: pretty;
+}
+::selection {
+  background: color-mix(in srgb, var(--brand) 26%, transparent);
+  color: var(--text);
+}
+/* Slim scrollbars in the brand tint (Firefox and Chromium). */
+html {
+  scrollbar-color: color-mix(in srgb, var(--brand) 35%, var(--border)) transparent;
+}
+* {
+  scrollbar-width: thin;
+}
+img {
+  max-width: 100%;
+}
+
+/* Back to top: above the chat button, sliding in once the page has been scrolled. */
+.back-to-top {
+  position: fixed;
+  right: 32px;
+  bottom: 96px;
+  z-index: 55;
+  transition:
+    opacity var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-out),
+    background-color var(--dur-fast) ease-out;
+}
+.back-to-top[data-shown='false'] {
+  opacity: 0;
+  transform: translateY(12px) scale(0.9);
+  pointer-events: none;
+}
+@media (max-width: 700px) {
+  .back-to-top {
+    right: 22px;
+    bottom: 84px;
+  }
+}
+/* While the chat is open (it covers the corner on phones) the button steps aside. */
+body:has(.chat-panel) .back-to-top {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Neutral inner-page heading shared by About, Safe Space, Myth Buster and other routes. */
+.page-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+.centered-page-hero > .container {
+  grid-template-columns: minmax(0, 1120px);
+  justify-content: center;
+  text-align: center;
+}
+.centered-page-hero h1 {
+  max-width: 1100px;
+  font-size: clamp(2.25rem, 4vw, 3.2rem);
+}
+.community-page-hero h1 {
+  font-size: clamp(2.8rem, 5vw, 4rem);
+}
+.centered-page-hero > .container > .stagger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.centered-page-hero > .container > span {
+  display: none;
+}
+.page-hero-compact > .container {
+  padding-block: clamp(24px, 4vw, 48px);
+}
+.page-hero .eyebrow {
+  color: var(--brand);
+}
+.page-hero .lede {
+  color: var(--text-muted);
+}
+.page-hero .float-slow {
+  background: var(--surface-2);
+}
+.page-hero .back-link {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.page-hero .back-link:hover {
+  background: var(--surface-2);
+}
+.page-hero :focus-visible {
+  outline-color: var(--focus);
+}
+
+/* Touch screens: every control is at least 44px, the size a thumb can hit reliably. */
+@media (pointer: coarse) {
+  .btn-sm,
+  .chip,
+  .pager-btn {
+    min-height: 44px;
+  }
+  .pager-btn {
+    min-width: 44px;
+  }
+  .icon-btn,
+  .chat-action {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Pages that already offer their own way to ask (a group chat, a lesson's "Have a question?" card)
+   hide the floating Ask button, so there is one clear place to ask and nothing covers the content. */
+body:has(.group-chat, .lesson-ask) .chat-launcher {
+  display: none;
+}
+
+/* Quick exit: a labelled pill in the warning tone, so it never reads as "close this". */
+@layer components {
+  .quick-exit {
+    @apply inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-coral/50 bg-coral-soft px-3.5 text-[0.85rem] font-semibold whitespace-nowrap text-coral transition-colors hover:bg-coral hover:text-bg max-[480px]:size-10 max-[480px]:justify-center max-[480px]:px-0;
+  }
+}
+@media (pointer: coarse) {
+  .quick-exit {
+    min-height: 44px;
+  }
+}
+
+/* A disabled primary button is grey with readable text, not faded white-on-lilac (which failed contrast). */
+.btn-primary:disabled,
+.send-circle:disabled {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+/* ── Photos: decorated frames, blurred bands and gradients ──────────── */
+/* A rounded photo with a blurred glow of itself behind and a brand gradient rising from the bottom. */
+.photo-frame {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  margin-inline: auto;
+}
+.photo-frame-glow {
+  position: absolute;
+  inset: 8% -3% -6% 6%;
+  z-index: -1;
+  width: 94%;
+  height: 92%;
+  object-fit: cover;
+  border-radius: 40px;
+  filter: blur(28px) saturate(1.4);
+  opacity: 0.55;
+}
+.photo-frame-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 32px;
+  box-shadow: 0 24px 48px -28px color-mix(in srgb, var(--brand) 55%, transparent);
+}
+.photo-frame-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: 32px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-primary) 24%, transparent);
+}
+
+/* Primary buttons use a single brand fill instead of a multicolor gradient. */
+.btn-primary:not(:disabled) {
+  background-image: none;
+  background-color: var(--brand);
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--brand) 70%, transparent);
+}
+.btn-primary:not(:disabled):hover {
+  background-image: none;
+  background-color: var(--brand-strong);
+}
+
+/* Decorated photos use the same forest-green overlay as the hero. */
+.photo-frame-shade {
+  background: color-mix(in srgb, var(--color-primary) 24%, transparent);
+}
+
+/* "Why young people trust Intyoza" cards: white, roomy, a pastel icon tile, a bold line and a
+   soft grey "Learn more" button. */
+.trust-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  height: 100%;
+  padding: 20px 22px;
+  border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--brand) 8%, transparent);
+  background: var(--color-secondary);
+  box-shadow: 0 18px 40px -30px color-mix(in srgb, var(--brand) 45%, transparent);
+  transition:
+    transform 220ms ease-out,
+    box-shadow 220ms ease-out;
+}
+.trust-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 24px 46px -28px color-mix(in srgb, var(--brand) 55%, transparent);
+}
+.trust-icon {
+  --tile: var(--color-primary-soft);
+  --ink-tile: var(--color-primary);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--tile);
+  color: var(--ink-tile);
+}
+.trust-icon[data-tone] { --tile: var(--color-primary-soft); --ink-tile: var(--color-primary); }
+.trust-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  background: color-mix(in srgb, var(--text) 4%, var(--base));
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 180ms ease-out, color 180ms ease-out;
+}
+.trust-btn:hover {
+  background: color-mix(in srgb, var(--brand) 8%, var(--bg));
+  color: var(--brand);
+}
+.trust-description {
+  max-width: 38ch;
+}
+:root[data-theme='dark'] .trust-card {
+  background: var(--surface);
+}
+:root[data-theme='dark'] .trust-icon {
+  background: color-mix(in srgb, var(--tile) 18%, var(--base));
+  color: var(--tile);
+}
+
+/* Dark mode keeps surfaces charcoal and flat; cards use a smaller, consistent corner. */
+:root[data-theme='dark'] .card,
+:root[data-theme='dark'] .card-hover,
+:root[data-theme='dark'] .trust-card,
+:root[data-theme='dark'] .auth-card,
+:root[data-theme='dark'] .dash-stat-card,
+:root[data-theme='dark'] .dash-card,
+:root[data-theme='dark'] .hero-glass-card {
+  border-radius: 16px;
+  box-shadow: none;
+}
+:root[data-theme='dark'] .card-hover:hover,
+:root[data-theme='dark'] .trust-card:hover {
+  box-shadow: none;
+}
+
+/* Shared spacing between the landing page sections. */
+.home-flow {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(48px, 6vw, 88px);
+  padding-top: clamp(20px, 3vw, 40px);
+  padding-bottom: clamp(48px, 6vw, 88px);
+}
+.home-flow > section {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+
+/* ── Dashboard courses ──────────────────────────────────────────────────
+   Cards on the page colour, a deep-green course hero with a soft wave, and a lesson list beside
+   each lesson. Greens from the brand palette: #0B2B26 / #163832 / #235347 / #8EB69B / #DAF1DE. */
+.course-bar {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.course-bar > span {
+  background: #2f7d4f;
+}
+:root[data-theme='dark'] .course-bar > span {
+  background: #8eb69b;
+}
+.course-card {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  transition:
+    transform 220ms ease-out,
+    box-shadow 220ms ease-out,
+    border-color 220ms ease-out;
+}
+.course-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--text) 25%, var(--border));
+  box-shadow: 0 24px 40px -28px rgb(5 31 32 / 0.45);
+}
+.course-chip {
+  background: color-mix(in srgb, #235347 10%, var(--surface));
+  color: var(--text);
+}
+.course-chip[data-tone='free'] {
+  background: color-mix(in srgb, #2f7d4f 14%, var(--surface));
+  color: #1f5c39;
+}
+:root[data-theme='dark'] .course-chip[data-tone='free'] {
+  color: #daf1de;
+}
+.course-badge {
+  background: rgb(255 255 255 / 0.92);
+  color: #0b2b26;
+}
+.course-link {
+  color: var(--text);
+}
+.course-card:hover .course-link {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.course-resume {
+  background: linear-gradient(135deg, #163832 0%, #0b2b26 100%);
+  color: #daf1de;
+}
+.course-resume .course-bar {
+  background: rgb(218 241 222 / 0.18);
+}
+.course-resume .course-bar > span {
+  background: #8eb69b;
+}
+.course-resume-btn {
+  background: #daf1de;
+  color: #0b2b26;
+}
+.course-filter {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out;
+}
+.course-filter:hover {
+  border-color: color-mix(in srgb, var(--text) 35%, var(--border));
+}
+.course-filter[aria-pressed='true'] {
+  border-color: #235347;
+  background: #235347;
+  color: #fff;
+}
+:root[data-theme='dark'] .course-filter[aria-pressed='true'] {
+  border-color: #8eb69b;
+  background: #8eb69b;
+  color: #051f20;
+}
+.course-hero {
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgb(142 182 155 / 0.22) 0%, transparent 55%),
+    linear-gradient(140deg, #235347 0%, #0b2b26 100%);
+  color: #daf1de;
+}
+.course-wave path {
+  fill: var(--bg);
+}
+.course-crumbs a {
+  color: rgb(218 241 222 / 0.8);
+  text-decoration: none;
+}
+.course-crumbs a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+.course-crumbs [aria-current] {
+  font-weight: 700;
+}
+.course-hero-chip {
+  background: rgb(218 241 222 / 0.12);
+  border: 1px solid rgb(218 241 222 / 0.2);
+}
+.course-hero-chip[data-tone='free'] {
+  background: #2f7d4f;
+  border-color: #2f7d4f;
+  color: #fff;
+}
+.course-cta {
+  background: #daf1de;
+  color: #0b2b26;
+  transition: background-color 160ms ease-out;
+}
+.course-cta:hover {
+  background: #fff;
+}
+.course-ghost {
+  border: 1px solid rgb(218 241 222 / 0.45);
+  color: #daf1de;
+}
+.course-ghost:hover {
+  background: rgb(218 241 222 / 0.1);
+}
+.course-lesson {
+  transition: background-color 160ms ease-out;
+}
+.course-lesson:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.course-num,
+.lesson-nav-num {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+.course-num[data-done],
+.lesson-nav-num[data-done] {
+  background: #2f7d4f;
+  color: #fff;
+}
+.course-ghost-light {
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.course-ghost-light:hover {
+  border-color: var(--text);
+}
+
+/* Lesson list beside a lesson: a white card; the open lesson in mint. */
+.lesson-nav {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
+.lesson-nav-back {
+  color: var(--text);
+}
+.lesson-nav-back:hover {
+  text-decoration: underline;
+}
+.lesson-nav-title {
+  border-block: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+.lesson-nav-item {
+  color: var(--text-muted);
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
+}
+.lesson-nav-item:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text);
+}
+.lesson-nav-item[aria-current='page'] {
+  background: #daf1de;
+  color: #0b2b26;
+  font-weight: 700;
+}
+:root[data-theme='dark'] .lesson-nav-item[aria-current='page'] {
+  background: #235347;
+  color: #daf1de;
+}
+
+/* ── Profile ─────────────────────────────────────────────────────────── */
+.prof-hero {
+  background:
+    radial-gradient(90% 140% at 100% 0%, rgb(142 182 155 / 0.25) 0%, transparent 55%),
+    linear-gradient(140deg, #235347 0%, #0b2b26 100%);
+  color: #daf1de;
+}
+.prof-avatar {
+  background: #daf1de;
+  color: #0b2b26;
+  box-shadow: 0 0 0 6px rgb(218 241 222 / 0.15);
+}
+.prof-meter {
+  background: rgb(218 241 222 / 0.2);
+}
+.prof-meter > span {
+  background: #8eb69b;
+}
+.prof-icon {
+  background: color-mix(in srgb, #8eb69b 22%, var(--surface));
+  color: var(--text);
+}
+.prof-choice {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out;
+}
+.prof-choice:hover {
+  border-color: color-mix(in srgb, var(--text) 35%, var(--border));
+}
+.prof-choice[aria-checked='true'] {
+  border-color: #235347;
+  background: #235347;
+  color: #fff;
+}
+:root[data-theme='dark'] .prof-choice[aria-checked='true'] {
+  border-color: #8eb69b;
+  background: #8eb69b;
+  color: #051f20;
+}
+.prof-savebar {
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 16px 32px -24px rgb(5 31 32 / 0.5);
+}
+.prof-savebar[data-changed] {
+  border-color: color-mix(in srgb, #235347 45%, var(--border));
+}
+.prof-reset {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── Myths & facts (dashboard) ──────────────────────────────────────────
+   The day's myth and the game's start sit on a deep green panel with a pale mint text,
+   from the same forest palette as dark mode. */
+.dash-myth-hero,
+.dash-game-intro {
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgb(142 182 155 / 0.22) 0%, transparent 55%),
+    linear-gradient(150deg, #163832 0%, #0b2b26 100%);
+  color: #daf1de;
+}
+.dash-myth-hero::after,
+.dash-game-intro::after {
+  content: '';
+  position: absolute;
+  right: -60px;
+  bottom: -80px;
+  width: 240px;
+  height: 240px;
+  border-radius: 9999px;
+  border: 36px solid rgb(142 182 155 / 0.1);
+  pointer-events: none;
+}
+.dash-myth-reveal {
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: #daf1de;
+  color: #0b2b26;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease-out;
+}
+.dash-myth-reveal:hover {
+  background: #fff;
+}
+.dash-myth-answer {
+  background: rgb(218 241 222 / 0.1);
+  border: 1px solid rgb(218 241 222 / 0.18);
+}
+.dash-myth-answer a,
+.dash-myth-play {
+  color: #8eb69b;
+}
+.dash-myth-play:hover {
+  color: #daf1de;
+}
+.dash-myth-tag {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--text);
+}
+.dash-myth-row[open] {
+  border-color: color-mix(in srgb, var(--text) 30%, var(--border));
+}
+
+/* Game: the score bar, the two answers and the feedback. */
+.dash-game-points {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.dash-game-track {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.dash-game-track > span {
+  background: var(--text);
+}
+.dash-game-choice {
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease-out,
+    background-color 160ms ease-out,
+    transform 160ms ease-out;
+}
+.dash-game-choice:not(:disabled):hover {
+  border-color: var(--text);
+  transform: translateY(-2px);
+}
+.dash-game-choice:disabled {
+  cursor: default;
+}
+.dash-game-choice[data-state='right'] {
+  border-color: #2f7d4f;
+  background: color-mix(in srgb, #2f7d4f 12%, var(--surface));
+  color: #1f5c39;
+}
+.dash-game-choice[data-state='wrong'] {
+  border-color: #b42318;
+  background: color-mix(in srgb, #b42318 9%, var(--surface));
+  color: #8f1d14;
+}
+.dash-game-choice[data-state='dim'] {
+  opacity: 0.5;
+}
+:root[data-theme='dark'] .dash-game-choice[data-state='right'] {
+  border-color: #8eb69b;
+  color: #daf1de;
+}
+:root[data-theme='dark'] .dash-game-choice[data-state='wrong'] {
+  border-color: #fca5a5;
+  color: #fecaca;
+}
+.dash-game-feedback {
+  border: 1px solid color-mix(in srgb, #b42318 30%, var(--border));
+  background: color-mix(in srgb, #b42318 5%, var(--surface));
+}
+.dash-game-feedback[data-right] {
+  border-color: color-mix(in srgb, #2f7d4f 35%, var(--border));
+  background: color-mix(in srgb, #2f7d4f 7%, var(--surface));
+}
+.dash-game-score {
+  border: 6px solid color-mix(in srgb, var(--text) 14%, transparent);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.dash-game-share {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dash-game-share:hover {
+  border-color: var(--text);
+}
+
+/* "Continue with Google": Google's own sign-in button style, not the site's green. */
+.google-btn {
+  border: 1px solid #dadce0;
+  background: #fff;
+  color: #3c4043;
+  font-family: Roboto, var(--sans);
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  transition:
+    background-color 160ms ease-out,
+    box-shadow 160ms ease-out;
+}
+.google-btn:hover {
+  background: #f8f9fa;
+  box-shadow: 0 1px 2px rgb(60 64 67 / 0.3), 0 1px 3px 1px rgb(60 64 67 / 0.15);
+}
+.google-btn:focus-visible {
+  outline: 2px solid #4285f4;
+  outline-offset: 2px;
+}
+:root[data-theme='dark'] .google-btn {
+  border-color: #8e918f;
+  background: #131314;
+  color: #e3e3e3;
+}
+:root[data-theme='dark'] .google-btn:hover {
+  background: #1f1f20;
+}
+
+/* Dashboard dark mode: the forest greens, inside the dashboard only.
+   #051F20 page · #0B2B26 cards · #163832 raised · #235347 lines and buttons · #8EB69B accents · #DAF1DE text */
+:root[data-theme='dark'] .dash-page {
+  --dark-bg: #051f20;
+  --dark-surface: #0b2b26;
+  --dark-surface-2: #163832;
+  --dark-text: #daf1de;
+  --dark-muted: #8eb69b;
+  --dark-border: #235347;
+  --dark-brand: #8eb69b;
+  --dark-brand-strong: #daf1de;
+  --color-primary: #235347;
+  --color-primary-hover: #2c6656;
+  --color-primary-soft: color-mix(in srgb, #235347 15%, #051f20);
+  --color-primary-softer: color-mix(in srgb, #235347 8%, #051f20);
+  --color-primary-border: color-mix(in srgb, #235347 32%, #051f20);
+  --color-primary-muted: #8eb69b;
+}
+
+/* Small screens: the Menu button opens the sidebar, which also holds the language and theme. */
+.dash-menu-toggle {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dash-menu-toggle:hover {
+  border-color: color-mix(in srgb, var(--text) 35%, var(--border));
+}
+.dash-rail-settings {
+  background: rgb(255 255 255 / 0.08);
+}
+.dash-rail .lang-switch > button {
+  color: var(--rail-ink);
+}
+.dash-rail .lang-switch > button:hover {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+.dash-rail .lang-switch > button[aria-pressed='true'] {
+  background: #daf1de;
+  color: #0b2b26;
+}
+.dash-rail-theme {
+  border: 0;
+  background: transparent;
+  color: var(--rail-ink);
+  cursor: pointer;
+}
+.dash-rail-theme:hover {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
 }

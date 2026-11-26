@@ -1,16 +1,16 @@
 import { Link } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
+import { formatDate } from '@intyoza/shared/format'
 import { useLanguage } from '../../i18n/context'
 import { staffClient } from '../../lib/learn/courseClient'
 import { LessonTypeLabel, LoadError, PageSkeleton } from '../learn/courses/ui'
 import { useLearnQuery } from '../learn/courses/useLearnQuery'
 import { StaffPageHeader } from './StaffLayout'
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** Lessons waiting for health review. Reviewers see content only, never learners. */
 export function StaffReviewsPage() {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const query = useLearnQuery(() => staffClient.reviews(), [])
 
   return (
@@ -39,7 +39,7 @@ export function StaffReviewsPage() {
                 <LessonTypeLabel type={item.type} className="text-[0.88rem] text-muted" />
                 {item.isEdit && <span className="tag bg-amber-soft text-amber">{t('staff.edit')}</span>}
                 <span className="text-[0.85rem] text-muted">
-                  {t('staff.col.submitted')} {dateFormat.format(new Date(item.submittedAt))}
+                  {t('staff.col.submitted')} {formatDate(item.submittedAt, lang)}
                 </span>
               </li>
             ))}

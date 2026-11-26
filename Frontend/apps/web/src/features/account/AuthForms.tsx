@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ApiError, apiLanguage, type ApiLanguage } from '@intyoza/shared/api/client'
+import { ApiError } from '@intyoza/shared/api/client'
 import { AGE_OPTIONS, DISTRICTS, GENDER_OPTIONS } from '@intyoza/shared/chat/about'
 import type { AgeBand, Gender, UserProfile } from '@intyoza/shared/chat/types'
 import type { IconName } from '@intyoza/shared/icons'
@@ -14,10 +14,10 @@ import { useAccount } from './context'
 
 const label = 'mb-1.5 block text-[0.9rem] font-semibold'
 const control =
-  'h-11 w-full rounded-2xl border border-transparent bg-surface-2 text-[0.98rem] text-fg transition-[border-color,background-color,box-shadow] placeholder:text-muted/80 focus:border-brand focus:bg-surface focus:shadow-[0_0_0_4px_var(--brand-soft)] focus:outline-none'
+  'h-11 w-full rounded-xl border border-line/70 bg-surface-2 text-[0.96rem] text-fg transition-[border-color,background-color,box-shadow] placeholder:text-[0.82rem] placeholder:text-muted/75 focus:border-brand focus:bg-surface focus:shadow-[0_0_0_4px_var(--brand-soft)] focus:outline-none'
 // Inputs leave room for the icon; drop-downs are tighter so long choices fit four across.
 const input = `${control} pr-4 pl-12`
-const select = `${control} appearance-none truncate pr-9 pl-11 text-[0.92rem]`
+const select = `${control} appearance-none truncate pr-9 pl-11 text-[0.9rem]`
 
 
 function errorKey(err: unknown, registering: boolean): TKey {
@@ -38,9 +38,9 @@ function strength(password: string) {
 
 const STRENGTH: { key: TKey; color: string }[] = [
   { key: 'account.passwordHint', color: 'bg-line' },
-  { key: 'auth.strengthWeak', color: 'bg-[#d9534f]' },
-  { key: 'auth.strengthFair', color: 'bg-[#e0a526]' },
-  { key: 'auth.strengthStrong', color: 'bg-[#2e9e6a]' },
+  { key: 'auth.strengthWeak', color: 'bg-brand' },
+  { key: 'auth.strengthFair', color: 'bg-brand' },
+  { key: 'auth.strengthStrong', color: 'bg-brand' },
 ]
 
 function Field({ id, text, icon, children, trailing }: { id: string; text: string; icon: IconName; children: ReactNode; trailing?: ReactNode }) {
@@ -115,9 +115,9 @@ function ErrorNote({ error }: { error: { key: TKey; at: number } | null }) {
     <p
       key={error.at}
       role="alert"
-      className="shake m-0 flex items-center gap-3 rounded-2xl bg-[color-mix(in_srgb,#d9534f_12%,var(--surface))] px-4 py-3.5 text-[0.95rem]"
+      className="shake m-0 flex items-center gap-3 rounded-2xl bg-brand-soft px-4 py-3.5 text-[0.95rem]"
     >
-      <Icon name="alert" size={19} className="shrink-0 text-[#c0392b]" />
+      <Icon name="alert" size={19} className="shrink-0 text-brand" />
       <span>{t(error.key)}</span>
     </p>
   )
@@ -128,7 +128,7 @@ function SubmitButton({ busy, children }: { busy: boolean; children: ReactNode }
     <button
       type="submit"
       disabled={busy}
-      className="btn btn-primary h-12 w-full rounded-full text-[1rem] shadow-[0_14px_30px_-14px_var(--brand)] transition-transform hover:-translate-y-0.5 active:translate-y-0"
+      className="auth-primary-button flex h-12 w-full items-center justify-center gap-2 rounded-full text-[0.95rem] font-semibold transition-transform hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-wait disabled:opacity-70"
     >
       {busy && <span className="spinner size-5 border-2" aria-hidden="true" />}
       {children}
@@ -141,9 +141,9 @@ export function GoogleButton() {
   return (
     <a
       href={api.googleLoginUrl()}
-      className="flex h-12 w-full items-center justify-center gap-3 rounded-full border border-line bg-surface font-semibold text-fg no-underline transition-colors hover:border-brand hover:bg-brand-soft"
+      className="google-btn flex h-12 w-full items-center justify-center gap-3 rounded-full no-underline"
     >
-      <svg width="19" height="19" viewBox="0 0 48 48" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
         <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
         <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
         <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
@@ -221,7 +221,7 @@ export function LoginForm() {
 
 /** Every field POST /auth/register takes, two per row so the form stays short. */
 export function RegisterForm() {
-  const { t, lang } = useLanguage()
+  const { t } = useLanguage()
   const { register } = useAccount()
   const navigate = useNavigate()
   const { next } = useAuthNext()
@@ -234,13 +234,18 @@ export function RegisterForm() {
   const [ageBand, setAgeBand] = useState<AgeBand>(saved?.ageBand ?? 'UNKNOWN')
   const [gender, setGender] = useState<Gender>(saved?.gender ?? 'PREFER_NOT_TO_SAY')
   const [district, setDistrict] = useState(saved?.district ?? '')
-  const [language, setLanguage] = useState<ApiLanguage>(apiLanguage(lang))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ key: TKey; at: number } | null>(null)
+  const [step, setStep] = useState<1 | 2>(1)
   const level = strength(password)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (step === 1) {
+      setStep(2)
+      setError(null)
+      return
+    }
     if (password !== confirm) {
       setError({ key: 'auth.passwordMismatch', at: Date.now() })
       return
@@ -248,7 +253,7 @@ export function RegisterForm() {
     setBusy(true)
     setError(null)
     try {
-      await register({ email: email.trim(), password, ageBand, gender, district: district || undefined, language })
+      await register({ email: email.trim(), password, ageBand, gender, district: district || undefined })
       navigate(next, { replace: true })
     } catch (err) {
       setError({ key: errorKey(err, true), at: Date.now() })
@@ -258,95 +263,103 @@ export function RegisterForm() {
   }
 
   return (
-    // Wide screens: email and both passwords in one row, then the four optional fields in one row.
-    <form className="grid gap-3" onSubmit={(e) => void submit(e)}>
-      <div className="grid gap-x-3.5 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="sm:col-span-2 lg:col-span-1">
-          <Field id={`${ids}-email`} text={t('account.email')} icon="mail">
-            <input
-              id={`${ids}-email`}
-              className={input}
-              type="email"
-              autoComplete="email"
-              inputMode="email"
-              placeholder={t('auth.emailPlaceholder')}
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
+    <form className="grid gap-4" onSubmit={(e) => void submit(e)}>
+      <div className="grid gap-2" aria-live="polite">
+        <div className="flex items-center justify-between text-[0.78rem] font-semibold text-muted">
+          <span>{t(step === 1 ? 'auth.stepOne' : 'auth.stepTwo')}</span>
+          <span>{step}/2</span>
+        </div>
+        <div className="grid h-1 grid-cols-2 gap-1" aria-hidden="true">
+          <span className="rounded-full bg-brand" />
+          <span className={`rounded-full ${step === 2 ? 'bg-brand' : 'bg-brand/15'}`} />
+        </div>
+      </div>
+      {step === 1 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <Field id={`${ids}-email`} text={t('account.email')} icon="mail">
+              <input
+                id={`${ids}-email`}
+                className={input}
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                placeholder={t('auth.emailPlaceholder')}
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </Field>
+          </div>
+          <Field id={`${ids}-age`} text={t('ask.ageRange')} icon="clock" trailing={<Chevron />}>
+            <select id={`${ids}-age`} className={select} value={ageBand} onChange={(e) => setAgeBand(e.target.value as AgeBand)}>
+              {AGE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label ?? t('ask.ratherNotSay')}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id={`${ids}-gender`} text={t('profile.gender')} icon="user" trailing={<Chevron />}>
+            <select id={`${ids}-gender`} className={select} value={gender} onChange={(e) => setGender(e.target.value as Gender)}>
+              {GENDER_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {t(o.label)}
+                </option>
+              ))}
+            </select>
           </Field>
         </div>
-        <PasswordInput
-          id={`${ids}-password`}
-          text={t('account.password')}
-          placeholder={t('auth.passwordNewPlaceholder')}
-          value={password}
-          onChange={setPassword}
-          autoComplete="new-password"
-          minLength={8}
-          describedBy={`${ids}-strength`}
-        />
-        <PasswordInput
-          id={`${ids}-confirm`}
-          text={t('auth.confirmPassword')}
-          placeholder={t('auth.confirmPlaceholder')}
-          value={confirm}
-          onChange={setConfirm}
-          autoComplete="new-password"
-          minLength={8}
-        />
-      </div>
-      <div className="-mt-0.5 flex items-center gap-3">
-        <div className="strength-bar grid w-28 shrink-0 grid-cols-3 gap-1" aria-hidden="true">
-          {[1, 2, 3].map((n) => (
-            <span key={n} className={`h-1.5 rounded-full ${n <= level ? STRENGTH[level].color : 'bg-line'}`} />
-          ))}
+      ) : (
+        <div className="grid gap-4">
+          <Field id={`${ids}-district`} text={t('profile.district')} icon="pin" trailing={<Chevron />}>
+            <select id={`${ids}-district`} className={select} value={district} onChange={(e) => setDistrict(e.target.value)}>
+              <option value="">{t('ask.ratherNotSay')}</option>
+              {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </Field>
+          <PasswordInput
+            id={`${ids}-password`}
+            text={t('account.password')}
+            placeholder={t('auth.passwordNewPlaceholder')}
+            value={password}
+            onChange={setPassword}
+            autoComplete="new-password"
+            minLength={8}
+            describedBy={`${ids}-strength`}
+          />
+          <div className="-mt-2 flex items-center gap-3">
+            <div className="strength-bar grid w-24 shrink-0 grid-cols-3 gap-1" aria-hidden="true">
+              {[1, 2, 3].map((n) => <span key={n} className={`h-1 rounded-full ${n <= level ? STRENGTH[level].color : 'bg-line'}`} />)}
+            </div>
+            <p id={`${ids}-strength`} className="m-0 text-[0.78rem] text-muted" aria-live="polite">{t(STRENGTH[level].key)}</p>
+          </div>
+          <PasswordInput
+            id={`${ids}-confirm`}
+            text={t('auth.confirmPassword')}
+            placeholder={t('auth.confirmPlaceholder')}
+            value={confirm}
+            onChange={setConfirm}
+            autoComplete="new-password"
+            minLength={8}
+          />
         </div>
-        <p id={`${ids}-strength`} className="m-0 text-[0.82rem] text-muted" aria-live="polite">
-          {t(STRENGTH[level].key)}
-        </p>
-      </div>
-
-      <div className="grid gap-x-3.5 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field id={`${ids}-age`} text={t('ask.ageRange')} icon="clock" trailing={<Chevron />}>
-          <select id={`${ids}-age`} className={select} value={ageBand} onChange={(e) => setAgeBand(e.target.value as AgeBand)}>
-            {AGE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label ?? t('ask.ratherNotSay')}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field id={`${ids}-gender`} text={t('profile.gender')} icon="user" trailing={<Chevron />}>
-          <select id={`${ids}-gender`} className={select} value={gender} onChange={(e) => setGender(e.target.value as Gender)}>
-            {GENDER_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {t(o.label)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field id={`${ids}-district`} text={t('profile.district')} icon="pin" trailing={<Chevron />}>
-          <select id={`${ids}-district`} className={select} value={district} onChange={(e) => setDistrict(e.target.value)}>
-            <option value="">{t('ask.ratherNotSay')}</option>
-            {DISTRICTS.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field id={`${ids}-language`} text={t('auth.languageShort')} icon="globe" trailing={<Chevron />}>
-          <select id={`${ids}-language`} className={select} value={language} onChange={(e) => setLanguage(e.target.value as ApiLanguage)}>
-            <option value="RW">Kinyarwanda</option>
-            <option value="EN">English</option>
-          </select>
-        </Field>
-      </div>
+      )}
 
       <ErrorNote error={error} />
-      <div className="mx-auto mt-1 w-full max-w-[420px]">
-        <SubmitButton busy={busy}>{t('account.registerSubmit')}</SubmitButton>
+      <div className="mt-1 flex gap-3">
+        {step === 2 && (
+            <button type="button" className="auth-secondary-button h-12 rounded-full px-5 text-[0.9rem] font-semibold" onClick={() => setStep(1)}>
+            {t('auth.back')}
+          </button>
+        )}
+        <div className="min-w-0 flex-1">
+          {step === 1 ? (
+            <button type="submit" className="auth-primary-button h-12 w-full rounded-full text-[0.95rem] font-semibold">{t('auth.next')}</button>
+          ) : (
+            <SubmitButton busy={busy}>{t('account.registerSubmit')}</SubmitButton>
+          )}
+        </div>
       </div>
     </form>
   )

@@ -6,6 +6,7 @@ import type { CourseDetail } from '@intyoza/shared/learn/courses/types'
 import { Icon } from '../../../components/Icon'
 import { pick, useLanguage } from '../../../i18n/context'
 import { learnClient } from '../../../lib/learn/courseClient'
+import { courseCover } from './courseCover'
 import { LessonList } from './LessonList'
 import { TONE_CLASSES } from './tones'
 import { AgeGroups, CategoryIcon, CheckedBadge, CourseMeta, LoadError, NotFound, PageSkeleton, ProgressBar } from './ui'
@@ -16,9 +17,10 @@ import { useLearnQuery } from './useLearnQuery'
 // Starting a course that has a before quiz goes to that quiz first.
 // Privacy: the browser tab title is never set to a course name.
 
-export function CoursePage() {
+export function CoursePage({ dashboardMode = false }: { dashboardMode?: boolean }) {
   const { slug = '' } = useParams()
   const { t, lang } = useLanguage()
+  const basePath = dashboardMode ? '/dashboard/learn' : '/learn'
   const query = useLearnQuery(() => Promise.all([learnClient.course(slug), learnClient.categories()]), [slug])
 
   if (query.status === 'loading') {
@@ -40,7 +42,7 @@ export function CoursePage() {
   if (!course) {
     return (
       <div className="container py-10">
-        <NotFound text="courses.notFound" backTo="/learn" backLabel="learn.backToHub" />
+        <NotFound text="courses.notFound" backTo={basePath} backLabel="learn.backToHub" />
       </div>
     )
   }
@@ -50,11 +52,14 @@ export function CoursePage() {
 
   return (
     <div className="container max-w-[860px] pb-6">
-      <Link to="/learn" className="back-link mt-8 items-center gap-1.5 text-[0.92rem] font-semibold text-muted no-underline hover:text-brand">
+      <Link to={basePath} className="back-link mt-8 items-center gap-1.5 text-[0.92rem] font-semibold text-muted no-underline hover:text-brand">
         <Icon name="arrowLeft" size={16} /> {t('learn.backToHub')}
       </Link>
 
       <header className="pb-6">
+        <div className="mb-6 h-52 overflow-hidden rounded-2xl border border-line bg-brand-soft shadow-[var(--shadow-soft)] sm:h-64">
+          <img src={courseCover(course)} alt="" decoding="async" fetchPriority="high" className="size-full object-cover" />
+        </div>
         {category && (
           <p className={`mb-3 flex items-center gap-2.5 text-[0.85rem] font-bold tracking-[0.06em] uppercase ${TONE_CLASSES[category.tone].text}`}>
             <CategoryIcon category={category} size={32} />
@@ -85,7 +90,7 @@ export function CoursePage() {
         )}
 
         <div className="mt-6">
-          <StartButton course={course} />
+          <StartButton course={course} basePath={basePath} />
         </div>
       </header>
 
@@ -114,7 +119,7 @@ export function CoursePage() {
           </h2>
           <CourseMeta lessons={course.lessonCount} minutes={course.minutes} />
         </div>
-        <LessonList courseSlug={course.slug} lessons={course.lessons} isDone={(l) => l.done} currentId={courseState(course) === 'in_progress' ? progress?.nextLessonId : undefined} />
+        <LessonList courseSlug={course.slug} lessons={course.lessons} isDone={(l) => l.done} currentId={courseState(course) === 'in_progress' ? progress?.nextLessonId : undefined} basePath={basePath} />
       </section>
 
       {course.givesCertificate && (
@@ -124,20 +129,21 @@ export function CoursePage() {
       )}
 
       <div className="mt-6">
-        <StartButton course={course} />
+        <StartButton course={course} basePath={basePath} />
       </div>
     </div>
   )
 }
 
 /** Start (through the before quiz when there is one), Continue, or Review. */
-function StartButton({ course }: { course: CourseDetail }) {
+function StartButton({ course, basePath }: { course: CourseDetail; basePath: string }) {
   const { t } = useLanguage()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const state = courseState(course)
   const next = course.lessons.find((l) => l.id === course.progress?.nextLessonId) ?? course.lessons[0]
   const label = state === 'completed' ? t('courses.review') : state === 'in_progress' ? t('courses.continue') : t('courses.start')
+  const dashboardAction = basePath.startsWith('/dashboard') ? 'dash-course-action' : ''
 
   const begin = async () => {
     if (!next) return
@@ -145,14 +151,14 @@ function StartButton({ course }: { course: CourseDetail }) {
     try {
       if (state === 'not_started') await learnClient.startCourse(course.slug)
       const askFirst = state === 'not_started' && course.beforeQuiz && !course.beforeQuiz.taken
-      navigate(askFirst ? `/learn/courses/${course.slug}/check` : `/learn/courses/${course.slug}/lessons/${state === 'completed' ? course.lessons[0].id : next.id}`)
+      navigate(askFirst ? `${basePath}/courses/${course.slug}/check` : `${basePath}/courses/${course.slug}/lessons/${state === 'completed' ? course.lessons[0].id : next.id}`)
     } catch {
       setBusy(false)
     }
   }
 
   return (
-    <button type="button" className="btn btn-primary max-sm:w-full" onClick={begin} disabled={!next || busy} aria-busy={busy}>
+    <button type="button" className={`btn btn-primary max-sm:w-full ${dashboardAction}`} onClick={begin} disabled={!next || busy} aria-busy={busy}>
       {label} <Icon name="arrowRight" size={16} />
     </button>
   )

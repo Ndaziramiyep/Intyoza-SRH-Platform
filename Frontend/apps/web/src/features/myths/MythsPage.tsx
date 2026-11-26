@@ -1,3 +1,4 @@
+import { PageHero } from '../../components/PageHero'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
@@ -17,7 +18,7 @@ import { useMythStrings } from './strings'
 import { useGameStats } from './useGameStats'
 
 const TOPICS = [...new Set(MYTHS.map((m) => m.topic))].filter(Boolean) as TopicId[]
-const PAGE = 6
+const PAGE = 4
 
 export function MythsPage() {
   const [params, setParams] = useSearchParams()
@@ -47,7 +48,7 @@ export function MythsPage() {
 }
 
 function MythsHome({ myths, onPlay, initialQuery }: { myths: Myth[]; onPlay: () => void; initialQuery: string }) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const { s } = useMythStrings()
   const [draft, setDraft] = useState(initialQuery)
   // Arriving from the home page's "Type something you heard" box: check it straight away.
@@ -56,8 +57,17 @@ function MythsHome({ myths, onPlay, initialQuery }: { myths: Myth[]; onPlay: () 
   )
   const [topic, setTopic] = useState<TopicId | null>(null)
   const [shown, setShown] = useState(PAGE)
+  const [filterQuery, setFilterQuery] = useState('')
 
-  const list = useMemo(() => myths.filter((m) => !topic || m.topic === topic), [myths, topic])
+  const list = useMemo(() => {
+    const query = filterQuery.trim().toLowerCase()
+    return myths.filter((myth) => {
+      if (topic && myth.topic !== topic) return false
+      if (!query) return true
+      const localized = localizeMyth(myth, lang)
+      return `${localized.claim} ${localized.truth} ${myth.keywords.join(' ')}`.toLowerCase().includes(query)
+    })
+  }, [myths, topic, filterQuery, lang])
 
   const check = (e: FormEvent) => {
     e.preventDefault()
@@ -72,13 +82,9 @@ function MythsHome({ myths, onPlay, initialQuery }: { myths: Myth[]; onPlay: () 
   }
 
   return (
-    <div className="container">
-      <header className="page-head flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <h1 className="m-0">{t('feature.myths.title')}</h1>
-          <p className="mt-1.5 mb-0 text-[1.05rem] text-muted">{s.subtitle}</p>
-        </div>
-        <form onSubmit={check} className="flex min-w-[280px] flex-[0_1_480px] gap-2">
+    <>
+      <PageHero className="centered-page-hero" eyebrow={t('nav.myths')} title={t('feature.myths.title')} lede={s.subtitle} spot="myths">
+        <form onSubmit={check} className="flex w-full min-w-0 max-w-[640px] gap-2">
           <label className="sr-only" htmlFor="myth-check">
             {t('myths.checkLabel')}
           </label>
@@ -94,7 +100,8 @@ function MythsHome({ myths, onPlay, initialQuery }: { myths: Myth[]; onPlay: () 
             <Icon name="search" size={18} /> {t('myths.check')}
           </button>
         </form>
-      </header>
+      </PageHero>
+      <div className="container pt-6 pb-12 max-sm:pt-5">
 
       {checked && (
         <section className="mb-8 flex flex-col gap-3" aria-live="polite">
@@ -121,43 +128,63 @@ function MythsHome({ myths, onPlay, initialQuery }: { myths: Myth[]; onPlay: () 
         </section>
       )}
 
-      <div className="mb-10 flex flex-wrap gap-5">
+      <div className="mx-auto mb-8 grid max-w-[1120px] grid-cols-[minmax(0,1.2fr)_minmax(300px,0.8fr)] items-stretch gap-5 max-[900px]:grid-cols-1">
         <MythOfTheDay myths={myths} />
         <GameCard onPlay={onPlay} />
       </div>
 
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="m-0 text-[1.5rem]">{s.common}</h2>
-          <div className="chip-row">
-            <button type="button" className="chip" aria-pressed={topic === null} onClick={() => pickTopic(null)}>
-              {t('common.all')}
+      <section className="mx-auto flex w-full max-w-[1040px] flex-col gap-4">
+        <h2 className="section-title text-center text-[clamp(1.6rem,3vw,2.2rem)]">{s.common}</h2>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="group relative z-20">
+            <button type="button" className="btn btn-outline min-h-11 min-w-28 justify-between gap-3 rounded-xl px-4" aria-label={t('common.all')}>
+              {topic ? t(`topic.${topic}` as TKey) : t('common.all')}
+              <Icon name="chevronRight" size={16} className="rotate-90" />
             </button>
-            {TOPICS.map((tp) => (
-              <button key={tp} type="button" className="chip" aria-pressed={topic === tp} onClick={() => pickTopic(tp)}>
-                {t(`topic.${tp}` as TKey)}
+            <div className="absolute top-full left-0 hidden min-w-52 rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow-lift)] group-hover:grid group-focus-within:grid">
+              <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2" aria-pressed={topic === null} onClick={() => pickTopic(null)}>
+                {t('common.all')}
               </button>
-            ))}
+              {TOPICS.map((tp) => (
+                <button key={tp} type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2" aria-pressed={topic === tp} onClick={() => pickTopic(tp)}>
+                  {t(`topic.${tp}` as TKey)}
+                </button>
+              ))}
+            </div>
           </div>
+          <label className="relative min-w-[220px] w-full max-w-[420px]">
+            <span className="sr-only">{t('common.search')}</span>
+            <Icon name="search" size={17} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
+            <input
+              className="input w-full rounded-xl pl-10"
+              type="search"
+              value={filterQuery}
+              onChange={(event) => {
+                setFilterQuery(event.target.value)
+                setShown(PAGE)
+              }}
+              placeholder={t('common.search')}
+            />
+          </label>
+          {shown < list.length && (
+            <button type="button" className="btn btn-outline min-h-11 rounded-xl px-4" onClick={() => setShown((count) => count + PAGE)}>
+              {s.showMore}
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] items-start gap-4">
+        <div className="myth-cards-grid grid w-full grid-cols-2 items-stretch gap-5 max-[720px]:grid-cols-1 max-[720px]:gap-4">
           {list.slice(0, shown).map((m) => (
-            <MythCard key={m.id} myth={m} />
+            <MythCard key={m.id} myth={m} className="myth-list-card" />
           ))}
         </div>
 
-        {shown < list.length && (
-          <button type="button" className="btn btn-ghost self-center" onClick={() => setShown((n) => n + PAGE)}>
-            {s.showMore}
-          </button>
-        )}
       </section>
 
       <RumourBox />
 
-      <p className="mt-10 text-center text-[0.85rem] text-muted">{t('myths.footer')}</p>
-    </div>
+      </div>
+    </>
   )
 }
 
@@ -170,7 +197,7 @@ function MythOfTheDay({ myths }: { myths: Myth[] }) {
   const [open, setOpen] = useState(false)
 
   return (
-    <section className="card flex min-h-[300px] min-w-0 flex-[3_1_480px] flex-col gap-4 p-8 max-sm:p-5" aria-label={s.ofTheDay}>
+    <section className="card flex min-h-[260px] min-w-0 flex-col gap-4 rounded-2xl p-6 max-sm:p-5" aria-label={s.ofTheDay}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[0.8rem] font-extrabold tracking-[0.08em] text-brand uppercase">{s.ofTheDay}</span>
         <span className="text-[0.85rem] text-muted">
@@ -178,11 +205,11 @@ function MythOfTheDay({ myths }: { myths: Myth[] }) {
           {s.newTomorrow}
         </span>
       </div>
-      <p className="m-0 text-[2.1rem] leading-[1.2] font-extrabold max-sm:text-[1.5rem]">“{myth.claim}”</p>
+      <p className="m-0 text-[clamp(1.45rem,2.4vw,2rem)] leading-[1.2] font-extrabold">“{myth.claim}”</p>
       {open ? (
         <Answer myth={myth} original={original} />
       ) : (
-        <button type="button" className="btn btn-primary mt-auto self-start" onClick={() => setOpen(true)}>
+        <button type="button" className="link-inline mt-auto self-start font-semibold" onClick={() => setOpen(true)}>
           {s.showTruth}
         </button>
       )}
@@ -199,7 +226,7 @@ function GameCard({ onPlay }: { onPlay: () => void }) {
   const badges = topicProgress(stats).filter((tp) => tp.badge).length
 
   return (
-    <section className="flex min-w-0 flex-[2_1_320px] flex-col gap-4 rounded-[28px] bg-brand p-8 text-on-brand max-sm:p-5" aria-label={s.gameTitle}>
+    <section className="flex min-h-[260px] min-w-0 flex-col gap-4 rounded-2xl bg-brand p-6 text-on-brand max-sm:min-h-0 max-sm:p-5" aria-label={s.gameTitle}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="m-0 text-[1.6rem] text-inherit">{s.gameTitle}</h2>
         {days > 0 && (
@@ -219,7 +246,7 @@ function GameCard({ onPlay }: { onPlay: () => void }) {
           {badges > 0 && ` · ${f(s.badges, { n: badges })}`}
         </span>
       </div>
-      <button type="button" className="btn mt-auto bg-surface text-fg hover:bg-surface-2" onClick={onPlay}>
+      <button type="button" className="mt-auto inline-flex items-center gap-2 self-start font-semibold underline decoration-current/60 underline-offset-4" onClick={onPlay}>
         {s.start} <Icon name="arrowRight" size={18} />
       </button>
     </section>

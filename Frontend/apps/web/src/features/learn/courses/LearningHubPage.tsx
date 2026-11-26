@@ -1,10 +1,10 @@
+import { PageHero } from '../../../components/PageHero'
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { fill } from '@intyoza/shared/i18n/translations'
-import { ageGroupLabel, ageGroupOf, courseMatches, courseState } from '@intyoza/shared/learn/courses/helpers'
+import { ageGroupOf, courseMatches } from '@intyoza/shared/learn/courses/helpers'
 import type { Category, CourseSummary, LessonType } from '@intyoza/shared/learn/courses/types'
 import { Icon } from '../../../components/Icon'
-import { Spot } from '../../../components/Illustrations'
 import { pick, useLanguage } from '../../../i18n/context'
 import { learnClient } from '../../../lib/learn/courseClient'
 import { useAccount } from '../../account/context'
@@ -16,23 +16,22 @@ import { LoadError } from './ui'
 import { useLearnQuery } from './useLearnQuery'
 import { useLowData } from './useLowData'
 
-// The Learning Hub: choose a course. Continue card, categories, "For you" for the learner's age
-// group, then every course with search and lesson-type filters. The category, search and type live
-// in the address (?category=&q=&type=), so the back button and shared links keep them.
+// The Learning Hub keeps the course list focused: a four-card selection, collapsed categories,
+// search and lesson-type filters. Filters live in the address so back and shared links keep them.
 
 const TYPES = Object.keys(LESSON_TYPES) as LessonType[]
-/** "For you" shows a short row; the full list is below it. */
-const FOR_YOU_MAX = 4
+const MAX_HUB_COURSES = 4
 
-const grid = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-4 max-sm:gap-3'
+const grid = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-4 max-sm:gap-3'
 
-export function LearningHubPage() {
+export function LearningHubPage({ dashboardMode = false }: { dashboardMode?: boolean }) {
   const { t, lang } = useLanguage()
+  const courseBasePath = dashboardMode ? '/dashboard/learn' : '/learn'
   const { user } = useAccount()
   const [lowData, setLowData] = useLowData()
   const [params, setParams] = useSearchParams()
   const query = useLearnQuery(
-    () => Promise.all([learnClient.categories(), learnClient.courses(), learnClient.forYou(), learnClient.continue()]),
+    () => Promise.all([learnClient.categories(), learnClient.courses(), learnClient.continue()]),
     [user?.ageBand],
   )
   // Loaded on its own: if it fails, the hub still works and the question waits for the next visit.
@@ -71,24 +70,21 @@ export function LearningHubPage() {
     [data, category, type, search],
   )
 
-  // Unfinished courses first, so the row suggests something new.
-  const forYou = useMemo(
-    () => [...(data?.[2] ?? [])].sort((a, b) => Number(courseState(a) === 'completed') - Number(courseState(b) === 'completed')).slice(0, FOR_YOU_MAX),
-    [data],
-  )
-
   const filtering = Boolean(category || type || search.trim())
+  const continueTarget = data?.[2]
+  const highlightedCourse = continueTarget && continueTarget.kind !== 'none' ? continueTarget.course : null
+  const showAgePrompt = askAge && continueTarget?.kind !== 'resume'
+  // Put the learner's current course first, then show a simple four-card catalog.
+  const prioritizedCourses = !filtering && highlightedCourse
+    ? [...courses.filter((course) => course.id === highlightedCourse.id), ...courses.filter((course) => course.id !== highlightedCourse.id)]
+    : courses
+  const displayedCourses = prioritizedCourses.slice(0, MAX_HUB_COURSES)
   const categoryOf = (course: CourseSummary) => categories.find((c) => c.id === course.categoryId)
 
   return (
-    <div className="container pb-8">
-      <header className="page-head flex items-center justify-between gap-6">
-        <div>
-          <h1 className="m-0">{t('feature.learn.title')}</h1>
-          <p className="mt-2 mb-0">{t('hub.subtitle')}</p>
-        </div>
-        <Spot name="learn" className="size-20 shrink-0 max-sm:hidden" />
-      </header>
+    <>
+      <PageHero eyebrow={t('nav.learn')} title={t('feature.learn.title')} lede={t('hub.subtitle')} spot="learn" className="page-hero-compact" />
+      <div className="container pt-6 max-sm:pt-5">
 
       <div className="mb-6 flex justify-end">
         <label className="check items-center">
@@ -103,34 +99,22 @@ export function LearningHubPage() {
       {query.status === 'error' && <LoadError onRetry={query.reload} />}
 
       {data && (
-        <div className="flex flex-col gap-10 max-sm:gap-8">
+        <div className="flex flex-col gap-6 max-sm:gap-5">
           {followUps.status === 'success' && followUps.data[0] && <FollowUpCard key={followUps.data[0].id} followUp={followUps.data[0]} />}
-          <ContinueCard target={data[3]} categories={categories} askAge={askAge} onAgeSaved={query.reload} />
+          {showAgePrompt && <ContinueCard target={data[2]} categories={categories} askAge={askAge} onAgeSaved={query.reload} basePath={courseBasePath} />}
 
-          <section aria-labelledby="hub-categories">
-            <h2 id="hub-categories" className="mt-0 mb-3 text-[1.15rem]">
-              {t('hub.categories')}
-            </h2>
-            <CategoryChips categories={categories} total={data[1].length} selected={category} onSelect={(id) => setParam('category', id)} />
-          </section>
-
-          {!filtering && ageGroup && forYou.length > 0 && (
-            <section aria-labelledby="hub-for-you">
-              <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
-                <h2 id="hub-for-you" className="m-0 text-[1.15rem]">
-                  {t('hub.forYou')}
-                </h2>
-                <span className="text-[0.88rem] text-muted">{fill(t('hub.forYouText'), { ages: ageGroupLabel(ageGroup) })}</span>
-              </div>
-              <ul className="scroll-row m-0 list-none p-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(250px,1fr))] sm:gap-4">
-                {forYou.map((course) => (
-                  <li key={course.id} className="flex w-[78vw] max-w-[300px] sm:w-auto sm:max-w-none">
-                    <CourseCard course={course} category={categoryOf(course)} lowData={lowData} className="w-full" />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <details className="hub-category-disclosure rounded-2xl border border-line bg-surface px-4">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 [&::-webkit-details-marker]:hidden">
+              <h2 id="hub-categories" className="m-0 text-[1rem] font-semibold">{t('hub.categories')}</h2>
+              <span className="flex items-center gap-2 text-[0.88rem] font-semibold text-brand">
+                {category && pick(category.name, lang)}
+                <Icon name="chevronRight" size={15} className="hub-category-chevron rotate-90" />
+              </span>
+            </summary>
+            <div className="border-t border-line py-4">
+              <CategoryChips categories={categories} selected={category} onSelect={(id) => setParam('category', id)} />
+            </div>
+          </details>
 
           <section aria-labelledby="hub-all">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -139,7 +123,7 @@ export function LearningHubPage() {
                   {category ? pick(category.name, lang) : t('hub.allCourses')}
                 </h2>
                 <p className="m-0 text-[0.88rem] text-muted" aria-live="polite">
-                  {fill(t('hub.results'), { n: courses.length })}
+                  {fill(t('hub.results'), { n: displayedCourses.length })}
                 </p>
               </div>
               <div className="w-full max-w-[360px] max-sm:max-w-none">
@@ -160,7 +144,7 @@ export function LearningHubPage() {
               </div>
             </div>
 
-            <div className="mb-5 chip-row" role="group" aria-label={t('hub.formatLabel')}>
+            <div className="mb-3 chip-row" role="group" aria-label={t('hub.formatLabel')}>
               <button type="button" className="chip" aria-pressed={type === null} onClick={() => setParam('type', null)}>
                 {t('common.all')}
               </button>
@@ -171,11 +155,11 @@ export function LearningHubPage() {
               ))}
             </div>
 
-            {courses.length > 0 ? (
+            {displayedCourses.length > 0 ? (
               <ul className={`${grid} m-0 list-none p-0`}>
-                {courses.map((course) => (
+                {displayedCourses.map((course) => (
                   <li key={course.id} className="flex">
-                    <CourseCard course={course} category={categoryOf(course)} lowData={lowData} compactOnPhone className="w-full" />
+                    <CourseCard course={course} category={categoryOf(course)} lowData={lowData} className="w-full" basePath={courseBasePath} />
                   </li>
                 ))}
               </ul>
@@ -195,19 +179,18 @@ export function LearningHubPage() {
           </section>
         </div>
       )}
-    </div>
+      </div>
+    </>
   )
 }
 
-/** One chip per category with its icon and course count, plus "All". Scrolls sideways on a phone. */
+/** One chip per category with its icon and course count. Scrolls sideways on a phone. */
 function CategoryChips({
   categories,
-  total,
   selected,
   onSelect,
 }: {
   categories: Category[]
-  total: number
   selected: Category | null
   onSelect: (id: string | null) => void
 }) {
@@ -217,15 +200,6 @@ function CategoryChips({
 
   return (
     <div className="scroll-row" role="group" aria-labelledby="hub-categories">
-      <button type="button" className={chip} aria-pressed={!selected} onClick={() => onSelect(null)}>
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-fg" aria-hidden="true">
-          <Icon name="book" size={20} />
-        </span>
-        <span className="flex flex-col">
-          <span className="text-[0.93rem] font-bold">{t('common.all')}</span>
-          <span className="text-[0.8rem] text-muted">{fill(t('hub.courseCount'), { n: total })}</span>
-        </span>
-      </button>
       {categories.map((c) => (
         <button key={c.id} type="button" className={chip} aria-pressed={selected?.id === c.id} onClick={() => onSelect(selected?.id === c.id ? null : c.id)}>
           <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${TONE_CLASSES[c.tone].tile}`} aria-hidden="true">
@@ -241,7 +215,7 @@ function CategoryChips({
   )
 }
 
-/** The hub's shape while it loads: continue card, a row of chips, then cards. */
+/** The hub's shape while it loads: a prompt, filters, then course cards. */
 function HubSkeleton({ label }: { label: string }) {
   return (
     <div role="status" aria-label={label} className="animate-pulse">

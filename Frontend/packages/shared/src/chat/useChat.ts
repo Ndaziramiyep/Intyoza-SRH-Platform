@@ -117,6 +117,11 @@ export function useChat({ chats, preferences, lang, api }: Options) {
     /** Opens an empty chat; it is saved once the first message is sent. */
     newChat: useCallback(() => setActiveId(null), []),
     selectChat: setActiveId,
+    /** Removes one chat from this device. */
+    deleteChat: useCallback((id: string) => {
+      setThreads((ts) => ts.filter((t) => t.id !== id))
+      setActiveId((current) => (current === id ? null : current))
+    }, []),
     clearAll: useCallback(() => {
       setThreads([])
       setActiveId(null)

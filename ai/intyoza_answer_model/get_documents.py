@@ -45,12 +45,41 @@ def download(doc_dir=DOC_DIR, verbose=True):
     return out
 
 
+def _same_encoder(encoder, passages, index_dir, n=5):
+    """True when the saved vectors of the first n passages are what this encoder gives for them now."""
+    import numpy as np
+    import doc_engine
+    vecs = np.load(os.path.join(index_dir, "vectors.npy"), mmap_mode="r")
+    if not passages or vecs.shape[0] != len(passages):
+        return False
+    k = min(n, len(passages))
+    now = doc_engine.encode_passages(encoder, passages[:k])
+    if now.shape[1] != vecs.shape[1]:
+        return False
+    return bool(np.all(np.sum(now * np.asarray(vecs[:k]), axis=1) > 0.999))
+
+
 def prepare(encoder, doc_dir=DOC_DIR, index_dir=None):
     """Downloads the listed documents, then (re)builds the document index when a document is not in it yet.
     Returns True when the index was rebuilt."""
     import doc_engine
+    from intyoza_core import model_fingerprint
     index_dir = index_dir or doc_engine.INDEX_DIR
     download(doc_dir)
+    matcher = model_fingerprint(encoder)
+    if doc_engine.DocEngine.available(index_dir):
+        with open(os.path.join(index_dir, "passages.json"), encoding="utf-8") as f:
+            passages = json.load(f)
+        made_with = doc_engine.load_settings(index_dir).get("matcher")
+        if made_with != matcher and not _same_encoder(encoder, passages, index_dir):
+            # The matcher was retrained: passages encoded with the old one would be searched with the new one and
+            # give wrong results (same vector size, so nothing fails). The saved passages are encoded again; the
+            # PDFs are not needed for this. (An index without a "matcher" record, from before 2026-11-16, is
+            # checked by encoding a few of its passages again: 2026-11-16, the retrained matcher met such an index.)
+            print(f"The matcher changed: encoding the {len(passages)} document passages again (a few minutes)")
+            doc_engine.save_index(doc_engine.encode_passages(encoder, passages), passages, index_dir)
+        if made_with != matcher:
+            doc_engine.save_settings(index_dir, matcher=matcher)
     files = doc_engine.list_documents(doc_dir)
     indexed = set()
     if doc_engine.DocEngine.available(index_dir):
@@ -64,6 +93,7 @@ def prepare(encoder, doc_dir=DOC_DIR, index_dir=None):
         print("Building the document index:", ", ".join(files))
         passages, report = doc_engine.prepare_corpus(doc_dir)
         doc_engine.save_index(doc_engine.encode_passages(encoder, passages), passages, index_dir, report)
+        doc_engine.save_settings(index_dir, matcher=matcher)
         print(report.to_string(index=False))
         return True
     # An index exists: ADD the new documents to it. Documents already indexed stay, even when their file
@@ -84,6 +114,7 @@ def prepare(encoder, doc_dir=DOC_DIR, index_dir=None):
         old = json.load(f)
     vecs = np.concatenate([old_vecs, doc_engine.encode_passages(encoder, new)])
     doc_engine.save_index(vecs, old + new, index_dir)
+    doc_engine.save_settings(index_dir, matcher=matcher)
     print(report.to_string(index=False))
     print(f"Document index: {len(old)} + {len(new)} passages")
     return True

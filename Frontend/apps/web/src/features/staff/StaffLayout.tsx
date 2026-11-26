@@ -5,7 +5,6 @@ import { Brand } from '../../components/Brand'
 import { Icon } from '../../components/Icon'
 import { LanguageContext, useLanguage } from '../../i18n/context'
 import { LEARN_SOURCE } from '../../lib/learn/courseClient'
-import { quickExit } from '../../lib/privacy/consent'
 import { ThemeToggle } from '../../theme/ThemeToggle'
 import { useAccount } from '../account/context'
 import { RequireRole } from './RequireRole'
@@ -23,7 +22,7 @@ export function StaffLayout() {
 
   return (
     <LanguageContext.Provider value={english}>
-      <div className="flex min-h-dvh flex-col bg-bg" lang="en">
+      <div className="staff-dashboard flex min-h-dvh flex-col bg-bg" lang="en">
         <StaffHeader />
         <RequireRole roles={['admin', 'health_reviewer', 'translator']}>
           <StaffBody />
@@ -41,7 +40,7 @@ function StaffHeader() {
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-bg/90 backdrop-blur-md">
       <div className="flex h-16 items-center gap-4 px-6 max-sm:gap-2 max-sm:px-4">
-        <Brand />
+        <Brand monochrome />
         <span className="h-7 w-px bg-line max-sm:hidden" aria-hidden="true" />
         <span className="font-display text-[1.02rem] font-bold max-sm:hidden">{t('staff.title')}</span>
         <div className="ml-auto flex items-center gap-2.5 max-sm:gap-1.5">
@@ -50,14 +49,6 @@ function StaffHeader() {
           <Link to="/" className="btn btn-sm btn-ghost max-[700px]:hidden">
             {t('staff.backToSite')}
           </Link>
-          <button
-            type="button"
-            className="btn btn-sm border-fg bg-transparent text-fg hover:bg-fg hover:text-bg max-sm:px-2.5"
-            onClick={quickExit}
-            aria-label={t('privacy.quickExit')}
-          >
-            <Icon name="close" size={16} /> <span className="max-[820px]:hidden">{t('privacy.quickExit')}</span>
-          </button>
         </div>
       </div>
     </header>

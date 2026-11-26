@@ -49,8 +49,8 @@ function RedRibbon() {
   return (
     <svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" className="community-image block size-full bg-brand-soft" aria-hidden="true">
       <g fill="none" strokeWidth="11">
-        <path d="M80 15C66 15 62 29 69 40L105 90" stroke="#9f1320" />
-        <path d="M80 15C94 15 98 29 91 40L55 90" stroke="#d3202f" />
+        <path d="M80 15C66 15 62 29 69 40L105 90" stroke="var(--color-primary)" />
+        <path d="M80 15C94 15 98 29 91 40L55 90" stroke="var(--color-primary)" />
       </g>
     </svg>
   )

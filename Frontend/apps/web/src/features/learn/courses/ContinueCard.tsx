@@ -11,7 +11,7 @@ import { CategoryIcon, CourseMeta, ProgressBar } from './ui'
 const shell = 'card flex items-center gap-5 border-brand/25 bg-brand-soft p-6 max-sm:flex-col max-sm:items-stretch max-sm:gap-4 max-sm:p-5'
 const eyebrow = 'mb-1 text-[0.8rem] font-bold tracking-[0.06em] text-brand uppercase'
 
-/** The category icon on a white tile, so it stands out on the purple card. Hidden on a phone. */
+/** The category icon on a white tile, so it stands out on the brand card. Hidden on a phone. */
 function CardIcon({ category }: { category?: Category }) {
   if (!category) return null
   return (
@@ -30,14 +30,17 @@ export function ContinueCard({
   categories,
   askAge,
   onAgeSaved,
+  basePath = '/learn',
 }: {
   target: ContinueTarget
   categories: Category[]
   /** True when the profile has no age group yet (and isn't 25+). */
   askAge: boolean
   onAgeSaved: () => void
+  basePath?: string
 }) {
   const { t, lang } = useLanguage()
+  const dashboardAction = basePath.startsWith('/dashboard') ? 'dash-course-action' : ''
 
   if (target.kind === 'resume') {
     const { course, lessonId } = target
@@ -62,7 +65,7 @@ export function ContinueCard({
             </div>
           )}
         </div>
-        <Link to={`/learn/courses/${course.slug}/lessons/${lessonId}`} className="btn btn-primary shrink-0">
+        <Link to={`${basePath}/courses/${course.slug}/lessons/${lessonId}`} className={`btn btn-primary shrink-0 ${dashboardAction}`}>
           {t('courses.continue')} <Icon name="arrowRight" size={16} />
         </Link>
       </section>
@@ -86,7 +89,7 @@ export function ContinueCard({
             {t('hub.starterText')} <CourseMeta lessons={course.lessonCount} minutes={course.minutes} className="whitespace-nowrap" />
           </p>
         </div>
-        <Link to={`/learn/courses/${course.slug}`} className="btn btn-primary shrink-0">
+        <Link to={`${basePath}/courses/${course.slug}`} className={`btn btn-primary shrink-0 ${dashboardAction}`}>
           {t('hub.seeCourse')} <Icon name="arrowRight" size={16} />
         </Link>
       </section>

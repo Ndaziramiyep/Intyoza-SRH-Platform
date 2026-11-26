@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
+import { PageHero } from '../../components/PageHero'
 import { useLanguage } from '../../i18n/context'
 import { fetchFacility } from '@intyoza/shared/services/api'
 import type { Facility, ServiceId } from '@intyoza/shared/services/types'
@@ -49,11 +50,8 @@ export function FacilityDetailPage() {
   const open = isOpenNow(f)
 
   return (
-    <div className="container">
-      <header className="page-head">
-        {back}
-        <span className="eyebrow">{t(typeKey(f.type))}</span>
-        <h1>{f.name}</h1>
+    <>
+      <PageHero before={back} eyebrow={t(typeKey(f.type))} title={f.name}>
         <div className="chip-row">
           {hoursKnown(f) ? (
             <span className={openBadge(open)}>
@@ -67,7 +65,20 @@ export function FacilityDetailPage() {
           {f.youthFriendly && <span className="tag tag-brand">{t('services.youthFriendly')}</span>}
           {state.isSample && <span className="tag">{t('ask.sampleListing')}</span>}
         </div>
-      </header>
+        {/* The page's main actions, right under the name. */}
+        <div className="mt-6 flex flex-wrap gap-3 max-[480px]:flex-col">
+          <a href={directionsUrl(f)} target="_blank" rel="noreferrer" className="btn btn-primary min-h-12 px-6">
+            <Icon name="navigation" size={18} /> {t('services.directions')}
+          </a>
+          {f.phone && (
+            <a href={`tel:${f.phone}`} className="btn btn-ghost min-h-12 bg-surface px-6">
+              <Icon name="phone" size={18} /> {f.phone}
+            </a>
+          )}
+        </div>
+      </PageHero>
+
+      <div className="container pt-10 max-sm:pt-7">
 
       {f.verification.status === 'sample' && (
         <div className="notice notice-warn mb-4">
@@ -196,6 +207,7 @@ export function FacilityDetailPage() {
           </p>
         </aside>
       </div>
-    </div>
+      </div>
+    </>
   )
 }
